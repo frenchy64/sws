@@ -48,6 +48,14 @@ void Trampoline_TimeMap_GetTimeSigAtTime(ReaProject* proj, double time,
   Installed().TimeMap_GetTimeSigAtTime(proj, time, num, denom, bpm);
 }
 
+bool Trampoline_SetTempoTimeSigMarker(ReaProject* proj, int idx, double timepos,
+                                      int measurepos, double beatpos,
+                                      double bpm, int num, int denom,
+                                      bool linear) {
+  return Installed().SetTempoTimeSigMarker(proj, idx, timepos, measurepos,
+                                           beatpos, bpm, num, denom, linear);
+}
+
 double Trampoline_TimeMap_timeToQN(double tpos) {
   return Installed().TimeMap_timeToQN(tpos);
 }
@@ -102,6 +110,8 @@ void Trampoline_PreventUIRefresh(int count) {
 
 void Trampoline_UpdateArrange() { Installed().UpdateArrange(); }
 
+void Trampoline_UpdateTimeline() { Installed().UpdateTimeline(); }
+
 void* Trampoline_get_config_var(const char* name, int* size) {
   return Installed().get_config_var(name, size);
 }
@@ -132,6 +142,7 @@ void ReaperApiMock::Install(ReaperApiMock& mock) {
   ::CountTempoTimeSigMarkers = &Trampoline_CountTempoTimeSigMarkers;
   ::GetTempoTimeSigMarker = &Trampoline_GetTempoTimeSigMarker;
   ::TimeMap_GetTimeSigAtTime = &Trampoline_TimeMap_GetTimeSigAtTime;
+  ::SetTempoTimeSigMarker = &Trampoline_SetTempoTimeSigMarker;
   ::TimeMap_timeToQN = &Trampoline_TimeMap_timeToQN;
   ::GetProjectTimeSignature2 = &Trampoline_GetProjectTimeSignature2;
   ::CountEnvelopePoints = &Trampoline_CountEnvelopePoints;
@@ -145,6 +156,7 @@ void ReaperApiMock::Install(ReaperApiMock& mock) {
   ::FreeHeapPtr = &Trampoline_FreeHeapPtr;
   ::PreventUIRefresh = &Trampoline_PreventUIRefresh;
   ::UpdateArrange = &Trampoline_UpdateArrange;
+  ::UpdateTimeline = &Trampoline_UpdateTimeline;
   ::get_config_var = &Trampoline_get_config_var;
   ::projectconfig_var_getoffs = &Trampoline_projectconfig_var_getoffs;
   ::projectconfig_var_addr = &Trampoline_projectconfig_var_addr;
@@ -163,6 +175,7 @@ void ReaperApiMock::Uninstall() {
   ::CountTempoTimeSigMarkers = nullptr;
   ::GetTempoTimeSigMarker = nullptr;
   ::TimeMap_GetTimeSigAtTime = nullptr;
+  ::SetTempoTimeSigMarker = nullptr;
   ::TimeMap_timeToQN = nullptr;
   ::GetProjectTimeSignature2 = nullptr;
   ::CountEnvelopePoints = nullptr;
@@ -176,6 +189,7 @@ void ReaperApiMock::Uninstall() {
   ::FreeHeapPtr = nullptr;
   ::PreventUIRefresh = nullptr;
   ::UpdateArrange = nullptr;
+  ::UpdateTimeline = nullptr;
   ::get_config_var = nullptr;
   ::projectconfig_var_getoffs = nullptr;
   ::projectconfig_var_addr = nullptr;

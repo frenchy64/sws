@@ -8,6 +8,9 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <cstdlib>
+#include <cstring>
+#include <string>
 #include <vector>
 
 #include "ReaperApiMock.h"
@@ -253,7 +256,8 @@ TEST(CalculateMiddlePointTest, ConstantTempoPlacesMiddleAtHalfTime) {
   EXPECT_NEAR(120.0, middleBpm, 1e-9);
 }
 
-// The middle point splits the measure count in half and its BPM matches the ramp.
+// The middle point splits the measure count in half and its BPM matches the
+// ramp.
 TEST(CalculateMiddlePointTest, RampSplitsMeasureInHalf) {
   double middleTime = 0.0;
   double middleBpm = 0.0;
@@ -287,7 +291,8 @@ TEST(CalculateSplitMiddlePointsTest, UnevenSplitAtConstantTempo) {
   EXPECT_NEAR(120.0, bpm2, 1e-9);
 }
 
-// The first split point covers (1 - splitRatio) / 2 of the measure on the start-to-middle ramp.
+// The first split point covers (1 - splitRatio) / 2 of the measure on the
+// start-to-middle ramp.
 TEST(CalculateSplitMiddlePointsTest, FirstPointCoversLeadingMeasureOnRamp) {
   double middleTime = 0.0, middleBpm = 0.0;
   CalculateMiddlePoint(&middleTime, &middleBpm, 6.25, 0.0, 10.0, 100.0, 200.0);
@@ -300,6 +305,73 @@ TEST(CalculateSplitMiddlePointsTest, FirstPointCoversLeadingMeasureOnRamp) {
               CalculateMeasureAtPosition(100.0, middleBpm, middleTime, time1),
               1e-6);
   EXPECT_LT(time1, time2);
+}
+
+using InitTempoMapTest = TempoMarkerTest;
+
+TEST_F(InitTempoMapTest, InsertsDefaultMarkerWhenMapIsEmpty) {
+  EXPECT_CALL(reaper, TimeMap_GetTimeSigAtTime(_, -1.0, _, _, _))
+      .WillOnce([](ReaProject*, double, int* num, int* denom, double*) {
+        if (num) *num = 4;
+        if (denom) *denom = 4;
+      });
+  EXPECT_CALL(reaper, GetProjectTimeSignature2(_, _, _))
+      .WillOnce([](ReaProject*, double* bpm, double*) { *bpm = 120.0; });
+  EXPECT_CALL(reaper,
+              SetTempoTimeSigMarker(_, -1, 0.0, -1, -1, 120.0, 0, 0, false))
+      .WillOnce(testing::Return(true));
+
+  InitTempoMap();
+}
+
+TEST_F(InitTempoMapTest, LeavesExistingMapUntouched) {
+  timePositions = {0.0, 8.0};
+  EXPECT_CALL(reaper, SetTempoTimeSigMarker(_, _, _, _, _, _, _, _, _))
+      .Times(0);
+
+  InitTempoMap();
+}
+
+using RemoveTempoMapTest = TempoMarkerTest;
+
+// Chunk of the tempo envelope as REAPER reports it, with two points.
+const char kTempoEnvChunk[] =
+    "<TEMPOENVEX\n"
+    "ACT 1 0\n"
+    "VIS 1 0 1\n"
+    "LANEHEIGHT 0 0\n"
+    "ARM 0\n"
+    "DEFSHAPE 0 -1 -1\n"
+    "PT 0 120 0\n"
+    "PT 8 140 0\n"
+    ">\n";
+
+TEST_F(RemoveTempoMapTest, DeletesAllPointsAndHidesEnvelope) {
+  timePositions = {0.0, 8.0};
+  bpms = {120.0, 140.0};
+
+  TrackEnvelope* tempoEnv = reinterpret_cast<TrackEnvelope*>(0x1);
+  ON_CALL(reaper, CSurf_TrackFromID(_, _))
+      .WillByDefault(testing::Return(reinterpret_cast<MediaTrack*>(0x2)));
+  ON_CALL(reaper, GetTrackEnvelopeByName(_, _))
+      .WillByDefault(testing::Return(tempoEnv));
+  ON_CALL(reaper, FreeHeapPtr(_)).WillByDefault([](void* ptr) {
+    std::free(ptr);
+  });
+
+  std::string committed;
+  EXPECT_CALL(reaper, GetSetObjectState(tempoEnv, _))
+      .WillRepeatedly([&committed](void*, const char* str) -> char* {
+        if (str[0] == '\0') return strdup(kTempoEnvChunk);
+        committed = str;
+        return nullptr;
+      });
+  EXPECT_CALL(reaper, UpdateTimeline()).Times(testing::AtLeast(1));
+
+  RemoveTempoMap();
+
+  EXPECT_EQ(std::string::npos, committed.find("PT "));
+  EXPECT_NE(std::string::npos, committed.find("VIS 0 "));
 }
 
 }  // namespace

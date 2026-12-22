@@ -25,6 +25,8 @@ class ReaperApiMock {
                bool*));
   MOCK_METHOD(void, TimeMap_GetTimeSigAtTime,
               (ReaProject*, double, int*, int*, double*));
+  MOCK_METHOD(bool, SetTempoTimeSigMarker,
+              (ReaProject*, int, double, int, double, double, int, int, bool));
   MOCK_METHOD(double, TimeMap_timeToQN, (double));
   MOCK_METHOD(void, GetProjectTimeSignature2, (ReaProject*, double*, double*));
 
@@ -44,6 +46,7 @@ class ReaperApiMock {
 
   MOCK_METHOD(void, PreventUIRefresh, (int));
   MOCK_METHOD(void, UpdateArrange, ());
+  MOCK_METHOD(void, UpdateTimeline, ());
 
   MOCK_METHOD(void*, get_config_var, (const char*, int*));
   MOCK_METHOD(int, projectconfig_var_getoffs, (const char*, int*));
