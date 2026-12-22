@@ -31,6 +31,18 @@ int Trampoline_CountMediaItems(ReaProject* proj) {
   return Installed().CountMediaItems(proj);
 }
 
+int Trampoline_CountTempoTimeSigMarkers(ReaProject* proj) {
+  return Installed().CountTempoTimeSigMarkers(proj);
+}
+
+bool Trampoline_GetTempoTimeSigMarker(ReaProject* proj, int idx,
+                                      double* timepos, int* measurepos,
+                                      double* beatpos, double* bpm, int* num,
+                                      int* denom, bool* linear) {
+  return Installed().GetTempoTimeSigMarker(proj, idx, timepos, measurepos,
+                                           beatpos, bpm, num, denom, linear);
+}
+
 int Trampoline_CountEnvelopePoints(TrackEnvelope* env) {
   return Installed().CountEnvelopePoints(env);
 }
@@ -103,6 +115,8 @@ void ReaperApiMock::Install(ReaperApiMock& mock) {
   ::GetTrackEnvelopeByName = &Trampoline_GetTrackEnvelopeByName;
   ::CountTrackEnvelopes = &Trampoline_CountTrackEnvelopes;
   ::CountMediaItems = &Trampoline_CountMediaItems;
+  ::CountTempoTimeSigMarkers = &Trampoline_CountTempoTimeSigMarkers;
+  ::GetTempoTimeSigMarker = &Trampoline_GetTempoTimeSigMarker;
   ::CountEnvelopePoints = &Trampoline_CountEnvelopePoints;
   ::GetEnvelopePoint = &Trampoline_GetEnvelopePoint;
   ::SetEnvelopePoint = &Trampoline_SetEnvelopePoint;
@@ -129,6 +143,8 @@ void ReaperApiMock::Uninstall() {
   ::GetTrackEnvelopeByName = nullptr;
   ::CountTrackEnvelopes = nullptr;
   ::CountMediaItems = nullptr;
+  ::CountTempoTimeSigMarkers = nullptr;
+  ::GetTempoTimeSigMarker = nullptr;
   ::CountEnvelopePoints = nullptr;
   ::GetEnvelopePoint = nullptr;
   ::SetEnvelopePoint = nullptr;

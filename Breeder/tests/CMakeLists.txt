@@ -7,6 +7,7 @@ include(GoogleTest)
 
 add_library(sws_breeder_tests OBJECT
   BR_EnvelopeCommit_test.cpp
+  BR_EnvelopeUtil_test.cpp
   SwsStubs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_EnvelopeUtil.cpp
 )

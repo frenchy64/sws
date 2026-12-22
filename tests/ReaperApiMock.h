@@ -19,6 +19,10 @@ class ReaperApiMock {
               (MediaTrack*, const char*));
   MOCK_METHOD(int, CountTrackEnvelopes, (MediaTrack*));
   MOCK_METHOD(int, CountMediaItems, (ReaProject*));
+  MOCK_METHOD(int, CountTempoTimeSigMarkers, (ReaProject*));
+  MOCK_METHOD(bool, GetTempoTimeSigMarker,
+              (ReaProject*, int, double*, int*, double*, double*, int*, int*,
+               bool*));
 
   MOCK_METHOD(int, CountEnvelopePoints, (TrackEnvelope*));
   MOCK_METHOD(bool, GetEnvelopePoint,
