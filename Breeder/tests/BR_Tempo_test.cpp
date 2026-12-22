@@ -19,7 +19,6 @@
 #include "Breeder/BR_EnvelopeUtil.h"
 #include "ReaperApiMock.h"
 #include "SharedStubs.h"
-#include "SwsStubs.h"
 #include "TempoStubs.h"
 
 namespace {
@@ -74,7 +73,6 @@ class TempoTest : public testing::Test {
 
     ResetTempoStubs();
     ResetLocalizedDialogs();
-    SetEnvelopesLocked(false);
     destroyedWindows.clear();
     shellExecuteUrls.clear();
     shellExecuteUrls.clear();
@@ -93,10 +91,10 @@ class TempoTest : public testing::Test {
         {2.0, 120.0, 0, 0.0, false},
         {4.0, 120.0, 0, 0.0, false},
     };
-    configVars["envclicksegmode"] = 0;
-    configVars["pooledenvs"] = 0;
-    configVars["tempoenvtimelock"] = 0;
-    configVars["itemtimelock"] = 0;
+    SetConfigVar(configVars, "envclicksegmode", 0);
+    SetConfigVar(configVars, "pooledenvs", 0);
+    SetConfigVar(configVars, "tempoenvtimelock", 0);
+    SetConfigVar(configVars, "itemtimelock", 0);
 
     ON_CALL(reaper, CSurf_TrackFromID(0, false)).WillByDefault(Return(kMaster));
     ON_CALL(reaper, GetTrackEnvelopeByName(kMaster, StrEq("Tempo map")))
@@ -227,7 +225,6 @@ class TempoTest : public testing::Test {
     ShellExecute = nullptr;
     RefreshToolbar = nullptr;
     GetPrivateProfileString = savedGetPrivateProfileString;
-    SetEnvelopesLocked(false);
     ReaperApiMock::Uninstall();
   }
 
@@ -282,7 +279,7 @@ class TempoTest : public testing::Test {
 
   testing::NiceMock<ReaperApiMock> reaper;
   std::vector<FakePoint> points;
-  std::map<std::string, int> configVars;
+  ConfigVarMap configVars;
   decltype(GetPrivateProfileString) savedGetPrivateProfileString = nullptr;
   std::vector<double> editCursorSets;
   double cursor = 0;
@@ -399,7 +396,7 @@ TEST_F(DeleteTempoTest, NothingSelectedDoesNothing) {
 
 TEST_F(DeleteTempoTest, LockedMapIsNotChanged) {
   SelectPoints({2});
-  SetEnvelopesLocked(true);
+  SetEnvelopesLocked(configVars, true);
   COMMAND_T ct = MakeCommand(0);
   DeleteTempo(&ct);
   EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());

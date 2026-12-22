@@ -5,8 +5,6 @@
 // test. Only the helpers reached by BR_Envelope need a definition here. The bit
 // and rounding helpers mirror the BR_Util.cpp implementations.
 
-#include "SwsStubs.h"
-
 // Must precede the SWS headers; clang-format would move it below them.
 // clang-format off
 #include "stdafx.h"
@@ -24,15 +22,19 @@ bool g_bFalse = false;
 // Only referenced by layout code that these tests never reach
 int SCROLLBAR_W = 0;
 
-namespace {
-bool g_envelopesLocked = false;
+bool IsLockingActive() {
+  const int projSelLock = ConfigVar<int>("projsellock").value_or(0);
+  return !!GetBit(projSelLock, 14);
 }
 
-void SetEnvelopesLocked(bool locked) { g_envelopesLocked = locked; }
+bool IsLocked(int lockElements) {
+  const int projSelLock = ConfigVar<int>("projsellock").value_or(0);
 
-bool IsLockingActive() { return g_envelopesLocked; }
-
-bool IsLocked(int) { return g_envelopesLocked; }
+  if (!GetBit(projSelLock, 14))
+    return false;
+  else
+    return ((projSelLock & lockElements) == lockElements);
+}
 
 int GetBit(int val, int bit) { return (val & 1 << bit) != 0; }
 

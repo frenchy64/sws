@@ -16,8 +16,7 @@
 #include <vector>
 
 #include "ReaperApiMock.h"
-#include "SwsStubs.h"
-
+#include "SharedStubs.h"
 // Fixtures and fake REAPER state shared by the test sections below. Each
 // section lives in its own namespace, so helper names never collide.
 namespace {
@@ -210,8 +209,8 @@ class BrEnvelopeCommitTest : public testing::Test {
         {1.0, 0.2, 0, 0.0, false},
         {2.0, 0.3, 0, 0.0, false},
     };
-    configVars["envclicksegmode"] = 0;
-    configVars["pooledenvs"] = 0;
+    SetConfigVar(configVars, "envclicksegmode", 0);
+    SetConfigVar(configVars, "pooledenvs", 0);
     readChunk = ReadChunk();
 
     ON_CALL(reaper, CountEnvelopePoints(_))
@@ -297,10 +296,7 @@ class BrEnvelopeCommitTest : public testing::Test {
     ReaperApiMock::Install(reaper);
   }
 
-  void TearDown() override {
-    SetEnvelopesLocked(false);
-    ReaperApiMock::Uninstall();
-  }
+  void TearDown() override { ReaperApiMock::Uninstall(); }
 
   // Chunk returned when the envelope state is read, mirroring the properties
   // REAPER reports
@@ -312,7 +308,7 @@ class BrEnvelopeCommitTest : public testing::Test {
 
   NiceMock<ReaperApiMock> reaper;
   std::vector<FakePoint> points;
-  std::map<std::string, int> configVars;
+  ConfigVarMap configVars;
   std::vector<std::pair<int, int>>
       configSeenByWrites;  // (envclicksegmode, pooledenvs) at each point write
   std::string readChunk;
@@ -375,13 +371,13 @@ TEST_F(BrEnvelopeCommitTest, LockedEnvelopeDefersTheWriteUntilUnlocked) {
   double newTime = 1.5;
   ASSERT_TRUE(envelope.SetPoint(1, &newTime, nullptr, nullptr, nullptr));
 
-  SetEnvelopesLocked(true);
+  SetEnvelopesLocked(configVars, true);
   EXPECT_CALL(reaper, SetEnvelopePoint(_, _, _, _, _, _, _, _)).Times(0);
   EXPECT_CALL(reaper, UpdateArrange()).Times(0);
   EXPECT_FALSE(envelope.Commit());
   Mock::VerifyAndClearExpectations(&reaper);
 
-  SetEnvelopesLocked(false);
+  SetEnvelopesLocked(configVars, false);
   EXPECT_CALL(reaper, SetEnvelopePoint(_, _, _, _, _, _, _, _)).Times(3);
   EXPECT_CALL(reaper, UpdateArrange()).Times(1);
   EXPECT_TRUE(envelope.Commit());
@@ -425,8 +421,8 @@ TEST_F(BrEnvelopeCommitTest,
 TEST_F(
     BrEnvelopeCommitTest,
     CommitOverridesClickSegmentAndPooledEnvConfigDuringWritesAndRestoresThem) {
-  configVars["envclicksegmode"] = 0x41;  // bits 0 and 6
-  configVars["pooledenvs"] = 0xF;
+  SetConfigVar(configVars, "envclicksegmode", 0x41);  // bits 0 and 6
+  SetConfigVar(configVars, "pooledenvs", 0xF);
   BR_Envelope envelope(kEnvelope);
 
   double newTime = 1.5;
@@ -921,10 +917,10 @@ TEST_F(ConstructReceiveEnvTest, BuildsAuxVolumeEnvelopeWithDefaults) {
 }
 
 TEST_F(ConstructReceiveEnvTest, BuildsHardwarePanEnvelopeFromConfig) {
-  configVars["defenvs"] = FAST_START << 16;
-  configVars["defautomode"] = 1 << 9;
-  configVars["envlanes"] = 1;
-  configVars["volenvrange"] = 2;
+  SetConfigVar(configVars, "defenvs", FAST_START << 16);
+  SetConfigVar(configVars, "defautomode", 1 << 9);
+  SetConfigVar(configVars, "envlanes", 1);
+  SetConfigVar(configVars, "volenvrange", 2);
 
   EXPECT_STREQ(
       "<HWPANENV\n"
@@ -940,7 +936,7 @@ TEST_F(ConstructReceiveEnvTest, BuildsHardwarePanEnvelopeFromConfig) {
 }
 
 TEST_F(ConstructReceiveEnvTest, MuteUsesSquareShapeRegardlessOfDefault) {
-  configVars["defenvs"] = FAST_START << 16;
+  SetConfigVar(configVars, "defenvs", FAST_START << 16);
 
   WDL_FastString env = ConstructReceiveEnv(MUTE, 1.0, false);
   EXPECT_THAT(env.Get(), HasSubstr("<AUXMUTEENV\n"));
@@ -1054,7 +1050,7 @@ TEST_F(GetDefaultPointShapeTest, DefaultsToLinearWithoutConfigVar) {
 }
 
 TEST_F(GetDefaultPointShapeTest, IgnoresLowerBits) {
-  configVars["defenvs"] = (FAST_END << 16) | 0xFFFF;
+  SetConfigVar(configVars, "defenvs", (FAST_END << 16) | 0xFFFF);
 
   EXPECT_EQ(FAST_END, GetDefaultPointShape());
 }
