@@ -318,6 +318,11 @@ add_subdirectory(Xenakios)
 # the langpack target must be included after all sources files are registered
 add_subdirectory(BuildUtils)
 
+# last: collects the unit test sources registered by the subdirectories above
+if(SWS_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()
+
 set(SWS_VERSION_REGEX "^#define SWS_VERSION ([0-9]+),([0-9]+),([0-9]+),([0-9]+)$")
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/version.h.in" SWS_VERSION_DEF REGEX
   "${SWS_VERSION_REGEX}")

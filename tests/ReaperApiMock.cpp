@@ -88,6 +88,8 @@ void* Trampoline_projectconfig_var_addr(ReaProject* proj, int idx) {
   return Installed().projectconfig_var_addr(proj, idx);
 }
 
+const char* Trampoline_get_ini_file() { return Installed().get_ini_file(); }
+
 }  // namespace
 
 void ReaperApiMock::Install(ReaperApiMock& mock) {
@@ -115,6 +117,7 @@ void ReaperApiMock::Install(ReaperApiMock& mock) {
   ::get_config_var = &Trampoline_get_config_var;
   ::projectconfig_var_getoffs = &Trampoline_projectconfig_var_getoffs;
   ::projectconfig_var_addr = &Trampoline_projectconfig_var_addr;
+  ::get_ini_file = &Trampoline_get_ini_file;
 }
 
 void ReaperApiMock::Uninstall() {
@@ -140,4 +143,5 @@ void ReaperApiMock::Uninstall() {
   ::get_config_var = nullptr;
   ::projectconfig_var_getoffs = nullptr;
   ::projectconfig_var_addr = nullptr;
+  ::get_ini_file = nullptr;
 }

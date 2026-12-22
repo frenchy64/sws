@@ -40,4 +40,6 @@ class ReaperApiMock {
   MOCK_METHOD(void*, get_config_var, (const char*, int*));
   MOCK_METHOD(int, projectconfig_var_getoffs, (const char*, int*));
   MOCK_METHOD(void*, projectconfig_var_addr, (ReaProject*, int));
+
+  MOCK_METHOD(const char*, get_ini_file, ());
 };

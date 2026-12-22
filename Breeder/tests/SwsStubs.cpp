@@ -7,11 +7,15 @@
 
 #include "SwsStubs.h"
 
+// Must precede the SWS headers; clang-format would move it below them.
+// clang-format off
+#include "stdafx.h"
+// clang-format on
+
 #include "Breeder/BR_Util.h"
 #include "SnM/SnM_ChunkParserPatcher.h"
 #include "WDL/localize/localize.h"
 #include "cfillion/cfillion.hpp"
-#include "stdafx.h"
 #include "sws_util.h"
 
 bool g_bTrue = true;
@@ -19,10 +23,6 @@ bool g_bFalse = false;
 
 // Only referenced by layout code that these tests never reach
 int SCROLLBAR_W = 0;
-
-int g_disable_chunk_guid_filtering = 0;
-
-const char* __localizeFunc(const char* str, const char*, int) { return str; }
 
 namespace {
 bool g_envelopesLocked = false;

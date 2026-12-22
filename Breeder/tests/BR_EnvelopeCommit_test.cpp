@@ -1,3 +1,8 @@
+// Must precede the SWS headers; clang-format would move it below them.
+// clang-format off
+#include "stdafx.h"
+// clang-format on
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
