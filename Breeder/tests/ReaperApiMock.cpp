@@ -4,89 +4,140 @@ namespace {
 
 ReaperApiMock* g_installed = nullptr;
 
-ReaperApiMock& Installed ()
-{
-	return *g_installed;
+ReaperApiMock& Installed() { return *g_installed; }
+
+int Trampoline_CountTracks(ReaProject* proj) {
+  return Installed().CountTracks(proj);
 }
 
-int         Trampoline_CountTracks               (ReaProject* proj)                                    { return Installed().CountTracks(proj); }
-MediaTrack* Trampoline_GetMasterTrack            (ReaProject* proj)                                    { return Installed().GetMasterTrack(proj); }
-MediaTrack* Trampoline_CSurf_TrackFromID         (int idx, bool mcpView)                               { return Installed().CSurf_TrackFromID(idx, mcpView); }
-TrackEnvelope* Trampoline_GetTrackEnvelopeByName (MediaTrack* track, const char* name)                 { return Installed().GetTrackEnvelopeByName(track, name); }
-int         Trampoline_CountTrackEnvelopes       (MediaTrack* track)                                   { return Installed().CountTrackEnvelopes(track); }
-int         Trampoline_CountMediaItems           (ReaProject* proj)                                    { return Installed().CountMediaItems(proj); }
-
-int         Trampoline_CountEnvelopePoints       (TrackEnvelope* env)                                  { return Installed().CountEnvelopePoints(env); }
-bool        Trampoline_GetEnvelopePoint          (TrackEnvelope* env, int idx, double* t, double* v, int* s, double* b, bool* sel)
-                                                                                                       { return Installed().GetEnvelopePoint(env, idx, t, v, s, b, sel); }
-bool        Trampoline_SetEnvelopePoint          (TrackEnvelope* env, int idx, double* t, double* v, int* s, double* b, bool* sel, bool* noSort)
-                                                                                                       { return Installed().SetEnvelopePoint(env, idx, t, v, s, b, sel, noSort); }
-bool        Trampoline_InsertEnvelopePoint       (TrackEnvelope* env, double t, double v, int s, double b, bool sel, bool* noSort)
-                                                                                                       { return Installed().InsertEnvelopePoint(env, t, v, s, b, sel, noSort); }
-bool        Trampoline_DeleteEnvelopePointRange  (TrackEnvelope* env, double start, double end)        { return Installed().DeleteEnvelopePointRange(env, start, end); }
-bool        Trampoline_Envelope_SortPoints       (TrackEnvelope* env)                                  { return Installed().Envelope_SortPoints(env); }
-int         Trampoline_GetEnvelopeScalingMode    (TrackEnvelope* env)                                  { return Installed().GetEnvelopeScalingMode(env); }
-char*       Trampoline_GetSetObjectState         (void* obj, const char* str)                          { return Installed().GetSetObjectState(obj, str); }
-void        Trampoline_FreeHeapPtr               (void* ptr)                                           { Installed().FreeHeapPtr(ptr); }
-
-void        Trampoline_PreventUIRefresh          (int count)                                           { Installed().PreventUIRefresh(count); }
-void        Trampoline_UpdateArrange             ()                                                    { Installed().UpdateArrange(); }
-
-void*       Trampoline_get_config_var            (const char* name, int* size)                         { return Installed().get_config_var(name, size); }
-int         Trampoline_projectconfig_var_getoffs (const char* name, int* size)                         { return Installed().projectconfig_var_getoffs(name, size); }
-void*       Trampoline_projectconfig_var_addr    (ReaProject* proj, int idx)                           { return Installed().projectconfig_var_addr(proj, idx); }
-
-} // namespace
-
-void ReaperApiMock::Install (ReaperApiMock& mock)
-{
-	g_installed = &mock;
-
-	// Qualified because the mock methods share names with the REAPER function pointers
-	::CountTracks               = &Trampoline_CountTracks;
-	::GetMasterTrack            = &Trampoline_GetMasterTrack;
-	::CSurf_TrackFromID         = &Trampoline_CSurf_TrackFromID;
-	::GetTrackEnvelopeByName    = &Trampoline_GetTrackEnvelopeByName;
-	::CountTrackEnvelopes       = &Trampoline_CountTrackEnvelopes;
-	::CountMediaItems           = &Trampoline_CountMediaItems;
-	::CountEnvelopePoints       = &Trampoline_CountEnvelopePoints;
-	::GetEnvelopePoint          = &Trampoline_GetEnvelopePoint;
-	::SetEnvelopePoint          = &Trampoline_SetEnvelopePoint;
-	::InsertEnvelopePoint       = &Trampoline_InsertEnvelopePoint;
-	::DeleteEnvelopePointRange  = &Trampoline_DeleteEnvelopePointRange;
-	::Envelope_SortPoints       = &Trampoline_Envelope_SortPoints;
-	::GetEnvelopeScalingMode    = &Trampoline_GetEnvelopeScalingMode;
-	::GetSetObjectState         = &Trampoline_GetSetObjectState;
-	::FreeHeapPtr               = &Trampoline_FreeHeapPtr;
-	::PreventUIRefresh          = &Trampoline_PreventUIRefresh;
-	::UpdateArrange             = &Trampoline_UpdateArrange;
-	::get_config_var            = &Trampoline_get_config_var;
-	::projectconfig_var_getoffs = &Trampoline_projectconfig_var_getoffs;
-	::projectconfig_var_addr    = &Trampoline_projectconfig_var_addr;
+MediaTrack* Trampoline_GetMasterTrack(ReaProject* proj) {
+  return Installed().GetMasterTrack(proj);
 }
 
-void ReaperApiMock::Uninstall ()
-{
-	g_installed = nullptr;
+MediaTrack* Trampoline_CSurf_TrackFromID(int idx, bool mcpView) {
+  return Installed().CSurf_TrackFromID(idx, mcpView);
+}
 
-	::CountTracks               = nullptr;
-	::GetMasterTrack            = nullptr;
-	::CSurf_TrackFromID         = nullptr;
-	::GetTrackEnvelopeByName    = nullptr;
-	::CountTrackEnvelopes       = nullptr;
-	::CountMediaItems           = nullptr;
-	::CountEnvelopePoints       = nullptr;
-	::GetEnvelopePoint          = nullptr;
-	::SetEnvelopePoint          = nullptr;
-	::InsertEnvelopePoint       = nullptr;
-	::DeleteEnvelopePointRange  = nullptr;
-	::Envelope_SortPoints       = nullptr;
-	::GetEnvelopeScalingMode    = nullptr;
-	::GetSetObjectState         = nullptr;
-	::FreeHeapPtr               = nullptr;
-	::PreventUIRefresh          = nullptr;
-	::UpdateArrange             = nullptr;
-	::get_config_var            = nullptr;
-	::projectconfig_var_getoffs = nullptr;
-	::projectconfig_var_addr    = nullptr;
+TrackEnvelope* Trampoline_GetTrackEnvelopeByName(MediaTrack* track,
+                                                 const char* name) {
+  return Installed().GetTrackEnvelopeByName(track, name);
+}
+
+int Trampoline_CountTrackEnvelopes(MediaTrack* track) {
+  return Installed().CountTrackEnvelopes(track);
+}
+
+int Trampoline_CountMediaItems(ReaProject* proj) {
+  return Installed().CountMediaItems(proj);
+}
+
+int Trampoline_CountEnvelopePoints(TrackEnvelope* env) {
+  return Installed().CountEnvelopePoints(env);
+}
+
+bool Trampoline_GetEnvelopePoint(TrackEnvelope* env, int idx, double* t,
+                                 double* v, int* s, double* b, bool* sel) {
+  return Installed().GetEnvelopePoint(env, idx, t, v, s, b, sel);
+}
+
+bool Trampoline_SetEnvelopePoint(TrackEnvelope* env, int idx, double* t,
+                                 double* v, int* s, double* b, bool* sel,
+                                 bool* noSort) {
+  return Installed().SetEnvelopePoint(env, idx, t, v, s, b, sel, noSort);
+}
+
+bool Trampoline_InsertEnvelopePoint(TrackEnvelope* env, double t, double v,
+                                    int s, double b, bool sel, bool* noSort) {
+  return Installed().InsertEnvelopePoint(env, t, v, s, b, sel, noSort);
+}
+
+bool Trampoline_DeleteEnvelopePointRange(TrackEnvelope* env, double start,
+                                         double end) {
+  return Installed().DeleteEnvelopePointRange(env, start, end);
+}
+
+bool Trampoline_Envelope_SortPoints(TrackEnvelope* env) {
+  return Installed().Envelope_SortPoints(env);
+}
+
+int Trampoline_GetEnvelopeScalingMode(TrackEnvelope* env) {
+  return Installed().GetEnvelopeScalingMode(env);
+}
+
+char* Trampoline_GetSetObjectState(void* obj, const char* str) {
+  return Installed().GetSetObjectState(obj, str);
+}
+
+void Trampoline_FreeHeapPtr(void* ptr) { Installed().FreeHeapPtr(ptr); }
+
+void Trampoline_PreventUIRefresh(int count) {
+  Installed().PreventUIRefresh(count);
+}
+
+void Trampoline_UpdateArrange() { Installed().UpdateArrange(); }
+
+void* Trampoline_get_config_var(const char* name, int* size) {
+  return Installed().get_config_var(name, size);
+}
+
+int Trampoline_projectconfig_var_getoffs(const char* name, int* size) {
+  return Installed().projectconfig_var_getoffs(name, size);
+}
+
+void* Trampoline_projectconfig_var_addr(ReaProject* proj, int idx) {
+  return Installed().projectconfig_var_addr(proj, idx);
+}
+
+}  // namespace
+
+void ReaperApiMock::Install(ReaperApiMock& mock) {
+  g_installed = &mock;
+
+  // Qualified because the mock methods share names with the REAPER function
+  // pointers
+  ::CountTracks = &Trampoline_CountTracks;
+  ::GetMasterTrack = &Trampoline_GetMasterTrack;
+  ::CSurf_TrackFromID = &Trampoline_CSurf_TrackFromID;
+  ::GetTrackEnvelopeByName = &Trampoline_GetTrackEnvelopeByName;
+  ::CountTrackEnvelopes = &Trampoline_CountTrackEnvelopes;
+  ::CountMediaItems = &Trampoline_CountMediaItems;
+  ::CountEnvelopePoints = &Trampoline_CountEnvelopePoints;
+  ::GetEnvelopePoint = &Trampoline_GetEnvelopePoint;
+  ::SetEnvelopePoint = &Trampoline_SetEnvelopePoint;
+  ::InsertEnvelopePoint = &Trampoline_InsertEnvelopePoint;
+  ::DeleteEnvelopePointRange = &Trampoline_DeleteEnvelopePointRange;
+  ::Envelope_SortPoints = &Trampoline_Envelope_SortPoints;
+  ::GetEnvelopeScalingMode = &Trampoline_GetEnvelopeScalingMode;
+  ::GetSetObjectState = &Trampoline_GetSetObjectState;
+  ::FreeHeapPtr = &Trampoline_FreeHeapPtr;
+  ::PreventUIRefresh = &Trampoline_PreventUIRefresh;
+  ::UpdateArrange = &Trampoline_UpdateArrange;
+  ::get_config_var = &Trampoline_get_config_var;
+  ::projectconfig_var_getoffs = &Trampoline_projectconfig_var_getoffs;
+  ::projectconfig_var_addr = &Trampoline_projectconfig_var_addr;
+}
+
+void ReaperApiMock::Uninstall() {
+  g_installed = nullptr;
+
+  ::CountTracks = nullptr;
+  ::GetMasterTrack = nullptr;
+  ::CSurf_TrackFromID = nullptr;
+  ::GetTrackEnvelopeByName = nullptr;
+  ::CountTrackEnvelopes = nullptr;
+  ::CountMediaItems = nullptr;
+  ::CountEnvelopePoints = nullptr;
+  ::GetEnvelopePoint = nullptr;
+  ::SetEnvelopePoint = nullptr;
+  ::InsertEnvelopePoint = nullptr;
+  ::DeleteEnvelopePointRange = nullptr;
+  ::Envelope_SortPoints = nullptr;
+  ::GetEnvelopeScalingMode = nullptr;
+  ::GetSetObjectState = nullptr;
+  ::FreeHeapPtr = nullptr;
+  ::PreventUIRefresh = nullptr;
+  ::UpdateArrange = nullptr;
+  ::get_config_var = nullptr;
+  ::projectconfig_var_getoffs = nullptr;
+  ::projectconfig_var_addr = nullptr;
 }
