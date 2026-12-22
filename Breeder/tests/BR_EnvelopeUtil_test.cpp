@@ -1495,3 +1495,315 @@ TEST_F(ToggleShowSendEnvelopeTest, AddsHardwareOutputEnvelopeToSourceTrack) {
 }
 
 }  // namespace ToggleShowSendEnvelope_tests
+
+namespace BrEnvelope_tests {
+
+// Same fake point store as the commit tests: unselected points at times
+// 0, 1, 2 with values 0.1, 0.2, 0.3.
+using BrEnvelopeTest = EnvelopeCommit_tests::BrEnvelopeCommitTest;
+using EnvelopeCommit_tests::kEnvelope;
+
+TEST_F(BrEnvelopeTest, DefaultConstructedEnvelopeIsEmpty) {
+  BR_Envelope envelope;
+  EXPECT_EQ(0, envelope.CountPoints());
+  EXPECT_EQ(nullptr, envelope.GetPointer());
+  EXPECT_FALSE(envelope.ValidateId(0));
+}
+
+TEST_F(BrEnvelopeTest, ConstructorReadsPointsFromEnvelope) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_EQ(3, envelope.CountPoints());
+  EXPECT_EQ(kEnvelope, envelope.GetPointer());
+
+  double position, value;
+  ASSERT_TRUE(envelope.GetPoint(1, &position, &value, nullptr, nullptr));
+  EXPECT_DOUBLE_EQ(1.0, position);
+  EXPECT_DOUBLE_EQ(0.2, value);
+}
+
+TEST_F(BrEnvelopeTest, GetPointZeroesOutputsForInvalidId) {
+  BR_Envelope envelope(kEnvelope);
+  double position = 9, value = 9, bezier = 9;
+  int shape = 9;
+  EXPECT_FALSE(envelope.GetPoint(3, &position, &value, &shape, &bezier));
+  EXPECT_DOUBLE_EQ(0.0, position);
+  EXPECT_DOUBLE_EQ(0.0, value);
+  EXPECT_EQ(0, shape);
+  EXPECT_DOUBLE_EQ(0.0, bezier);
+}
+
+TEST_F(BrEnvelopeTest, SetPointUpdatesOnlyProvidedFields) {
+  BR_Envelope envelope(kEnvelope);
+  double newValue = 0.7;
+  ASSERT_TRUE(envelope.SetPoint(0, nullptr, &newValue, nullptr, nullptr));
+
+  double position, value;
+  envelope.GetPoint(0, &position, &value, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(0.0, position);
+  EXPECT_DOUBLE_EQ(0.7, value);
+  EXPECT_FALSE(envelope.SetPoint(3, nullptr, &newValue, nullptr, nullptr));
+}
+
+TEST_F(BrEnvelopeTest, CreatePointInsertsAtRequestedIndex) {
+  BR_Envelope envelope(kEnvelope);
+  ASSERT_TRUE(envelope.CreatePoint(1, 0.5, 0.9, 0, 0.0, true));
+  EXPECT_EQ(4, envelope.CountPoints());
+  EXPECT_TRUE(envelope.GetSelection(1));
+
+  double position, value;
+  envelope.GetPoint(1, &position, &value, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(0.5, position);
+  EXPECT_DOUBLE_EQ(0.9, value);
+
+  envelope.GetPoint(2, &position, nullptr, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(1.0, position);
+}
+
+TEST_F(BrEnvelopeTest, CreatePointAppendsWhenIdIsPastTheEnd) {
+  BR_Envelope envelope(kEnvelope);
+  ASSERT_TRUE(envelope.CreatePoint(10, 5.0, 0.4, 0, 0.0, false));
+  EXPECT_EQ(4, envelope.CountPoints());
+
+  double position;
+  envelope.GetPoint(3, &position, nullptr, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(5.0, position);
+}
+
+TEST_F(BrEnvelopeTest, CreatePointRejectsNegativeId) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_FALSE(envelope.CreatePoint(-1, 0.5, 0.9, 0, 0.0, false));
+  EXPECT_EQ(3, envelope.CountPoints());
+}
+
+TEST_F(BrEnvelopeTest, SetCreatePointWithMinusOneAppendsPoint) {
+  BR_Envelope envelope(kEnvelope);
+  ASSERT_TRUE(envelope.SetCreatePoint(-1, 4.0, 0.5, 0, 0.0, false));
+  EXPECT_EQ(4, envelope.CountPoints());
+
+  double position;
+  envelope.GetPoint(3, &position, nullptr, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(4.0, position);
+}
+
+TEST_F(BrEnvelopeTest, DeletePointRemovesOnlyThatPoint) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_TRUE(envelope.DeletePoint(1));
+  EXPECT_EQ(2, envelope.CountPoints());
+
+  double position;
+  envelope.GetPoint(1, &position, nullptr, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(2.0, position);
+  EXPECT_FALSE(envelope.DeletePoint(2));
+}
+
+TEST_F(BrEnvelopeTest, DeletePointsRemovesInclusiveRangeInAnyOrder) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_EQ(2, envelope.DeletePoints(1, 0));
+  EXPECT_EQ(1, envelope.CountPoints());
+}
+
+TEST_F(BrEnvelopeTest, DeletePointsInRangeRemovesPointsWithinBounds) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_EQ(2, envelope.DeletePointsInRange(0.5, 2.0));
+  ASSERT_EQ(1, envelope.CountPoints());
+
+  double position;
+  envelope.GetPoint(0, &position, nullptr, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(0.0, position);
+}
+
+TEST_F(BrEnvelopeTest, DeleteAllPointsEmptiesEnvelope) {
+  BR_Envelope envelope(kEnvelope);
+  envelope.DeleteAllPoints();
+  EXPECT_EQ(0, envelope.CountPoints());
+  EXPECT_FALSE(envelope.ValidateId(0));
+}
+
+TEST_F(BrEnvelopeTest, SortOrdersPointsByPositionAfterMove) {
+  BR_Envelope envelope(kEnvelope);
+  double newPosition = 2.5;
+  ASSERT_TRUE(envelope.SetPoint(0, &newPosition, nullptr, nullptr, nullptr));
+  envelope.Sort();
+
+  double position;
+  envelope.GetPoint(0, &position, nullptr, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(1.0, position);
+  envelope.GetPoint(2, &position, nullptr, nullptr, nullptr);
+  EXPECT_DOUBLE_EQ(2.5, position);
+}
+
+TEST_F(BrEnvelopeTest, SetSelectionTogglesPointSelection) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_FALSE(envelope.GetSelection(1));
+  EXPECT_TRUE(envelope.SetSelection(1, true));
+  EXPECT_TRUE(envelope.GetSelection(1));
+  EXPECT_FALSE(envelope.SetSelection(5, true));
+  EXPECT_FALSE(envelope.GetSelection(5));
+}
+
+TEST_F(BrEnvelopeTest, UpdateSelectedTracksSelectedIndices) {
+  BR_Envelope envelope(kEnvelope);
+  envelope.SetSelection(0, true);
+  envelope.SetSelection(2, true);
+  envelope.UpdateSelected();
+
+  ASSERT_EQ(2, envelope.CountSelected());
+  EXPECT_EQ(0, envelope.GetSelected(0));
+  EXPECT_EQ(2, envelope.GetSelected(1));
+}
+
+TEST_F(BrEnvelopeTest, UnselectAllClearsEverySelection) {
+  BR_Envelope envelope(kEnvelope);
+  envelope.SetSelection(0, true);
+  envelope.SetSelection(2, true);
+  envelope.UnselectAll();
+
+  EXPECT_FALSE(envelope.GetSelection(0));
+  EXPECT_FALSE(envelope.GetSelection(2));
+}
+
+TEST_F(BrEnvelopeTest, ConsequentialSelectionsAreGroupedIntoRuns) {
+  BR_Envelope envelope(kEnvelope);
+  ASSERT_TRUE(envelope.CreatePoint(3, 3.0, 0.4, 0, 0.0, false));
+  envelope.SetSelection(0, true);
+  envelope.SetSelection(1, true);
+  envelope.SetSelection(3, true);
+  envelope.UpdateSelected();
+
+  ASSERT_EQ(2, envelope.CountConseq());
+  int start, end;
+  ASSERT_TRUE(envelope.GetConseq(0, &start, &end));
+  EXPECT_EQ(0, start);
+  EXPECT_EQ(1, end);
+  ASSERT_TRUE(envelope.GetConseq(1, &start, &end));
+  EXPECT_EQ(3, start);
+  EXPECT_EQ(3, end);
+  EXPECT_FALSE(envelope.GetConseq(2, &start, &end));
+}
+
+TEST_F(BrEnvelopeTest, GetSelectedPointsExtremaSpansSelectedValues) {
+  BR_Envelope envelope(kEnvelope);
+  envelope.SetSelection(0, true);
+  envelope.SetSelection(2, true);
+
+  double minimum, maximum;
+  envelope.GetSelectedPointsExtrema(&minimum, &maximum);
+  EXPECT_DOUBLE_EQ(0.1, minimum);
+  EXPECT_DOUBLE_EQ(0.3, maximum);
+}
+
+TEST_F(BrEnvelopeTest, FindPreviousAndNextUseStrictPositionComparison) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_EQ(0, envelope.FindPrevious(0.5));
+  EXPECT_EQ(1, envelope.FindNext(0.5));
+  EXPECT_EQ(-1, envelope.FindPrevious(0.0));
+  EXPECT_FALSE(envelope.ValidateId(envelope.FindNext(2.0)));
+}
+
+TEST_F(BrEnvelopeTest, FindClosestPicksNearestNeighbour) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_EQ(1, envelope.FindClosest(1.3));
+  EXPECT_EQ(2, envelope.FindClosest(1.8));
+  EXPECT_EQ(0, envelope.FindClosest(-5.0));
+  EXPECT_EQ(2, envelope.FindClosest(10.0));
+}
+
+TEST_F(BrEnvelopeTest, FindReturnsPointWithinSurroundingRange) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_EQ(1, envelope.Find(1.05, 0.1));
+  EXPECT_EQ(-1, envelope.Find(1.5, 0.1));
+  EXPECT_EQ(-1, envelope.Find(0.5));
+}
+
+TEST_F(BrEnvelopeTest, ValueAtPositionInterpolatesBetweenPoints) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_NEAR(0.15, envelope.ValueAtPosition(0.5, true), 1e-9);
+}
+
+TEST_F(BrEnvelopeTest, ValueAtPositionClampsOutsidePointRange) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_DOUBLE_EQ(0.1, envelope.ValueAtPosition(-1.0, true));
+  EXPECT_DOUBLE_EQ(0.3, envelope.ValueAtPosition(10.0, true));
+}
+
+TEST_F(BrEnvelopeTest, SnapValueLeavesValueUnchangedForNonPitchEnvelope) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_DOUBLE_EQ(0.123, envelope.SnapValue(0.123));
+}
+
+TEST_F(BrEnvelopeTest, NormalizedDisplayValueRoundTripsThroughRealValue) {
+  BR_Envelope envelope(kEnvelope);
+  const double normalized = envelope.NormalizedDisplayValue(0.2);
+  EXPECT_NEAR(0.2, envelope.RealValue(normalized), 1e-9);
+}
+
+TEST_F(BrEnvelopeTest, PropertySettersAreReportedBack) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_TRUE(envelope.IsVisible());
+  envelope.SetVisible(false);
+  EXPECT_FALSE(envelope.IsVisible());
+
+  envelope.SetActive(true);
+  EXPECT_TRUE(envelope.IsActive());
+
+  envelope.SetArmed(true);
+  EXPECT_TRUE(envelope.IsArmed());
+
+  envelope.SetInLane(true);
+  EXPECT_TRUE(envelope.IsInLane());
+
+  envelope.SetLaneHeight(120);
+  EXPECT_EQ(120, envelope.GetLaneHeight());
+
+  envelope.SetDefaultShape(2);
+  EXPECT_EQ(2, envelope.GetDefaultShape());
+
+  envelope.SetAIoptions(3);
+  EXPECT_EQ(3, envelope.GetAIoptions());
+}
+
+TEST_F(BrEnvelopeTest, TrackEnvelopeIsNotTempoOrTake) {
+  BR_Envelope envelope(kEnvelope);
+  EXPECT_FALSE(envelope.IsTempo());
+  EXPECT_FALSE(envelope.IsTakeEnvelope());
+  EXPECT_EQ(nullptr, envelope.GetTake());
+}
+
+TEST_F(BrEnvelopeTest, DataPointerRoundTrips) {
+  BR_Envelope envelope(kEnvelope);
+  int marker = 0;
+  envelope.SetData(&marker);
+  EXPECT_EQ(&marker, envelope.GetData());
+}
+
+TEST_F(BrEnvelopeTest, TimeSignatureAccessorsRejectNonTempoEnvelopes) {
+  BR_Envelope envelope(kEnvelope);
+  bool sig = true, partial = true;
+  int num = 9, den = 9;
+  EXPECT_FALSE(envelope.GetTimeSig(0, &sig, &partial, &num, &den));
+  EXPECT_FALSE(envelope.SetTimeSig(0, true, false, 4, 4));
+}
+
+TEST_F(BrEnvelopeTest, CopyConstructedEnvelopeMatchesOriginal) {
+  BR_Envelope original(kEnvelope);
+  BR_Envelope copy(original);
+
+  EXPECT_TRUE(copy == original);
+  EXPECT_FALSE(copy != original);
+  EXPECT_EQ(3, copy.CountPoints());
+  EXPECT_EQ(kEnvelope, copy.GetPointer());
+}
+
+TEST_F(BrEnvelopeTest, AssignmentCopiesPointsAndComparisonDetectsEdits) {
+  BR_Envelope original(kEnvelope);
+  BR_Envelope assigned;
+  assigned = original;
+  EXPECT_TRUE(assigned == original);
+
+  double newValue = 0.7;
+  original.SetPoint(0, nullptr, &newValue, nullptr, nullptr);
+  EXPECT_TRUE(assigned != original);
+  EXPECT_FALSE(assigned == original);
+}
+
+}  // namespace BrEnvelope_tests
