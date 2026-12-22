@@ -374,4 +374,60 @@ TEST_F(RemoveTempoMapTest, DeletesAllPointsAndHidesEnvelope) {
   EXPECT_NE(std::string::npos, committed.find("VIS 0 "));
 }
 
+using UnselectAllTempoMarkersTest = TempoMarkerTest;
+
+TEST_F(UnselectAllTempoMarkersTest, DeselectsEveryTempoPoint) {
+  TrackEnvelope* tempoEnv = reinterpret_cast<TrackEnvelope*>(0x1);
+  ON_CALL(reaper, GetTrackEnvelopeByName(_, _))
+      .WillByDefault(testing::Return(tempoEnv));
+  EXPECT_CALL(reaper, CountEnvelopePoints(tempoEnv))
+      .WillRepeatedly(testing::Return(3));
+
+  std::vector<int> selectedIdx;
+  EXPECT_CALL(reaper, SetEnvelopePoint(tempoEnv, _, nullptr, nullptr, nullptr,
+                                       nullptr, _, _))
+      .WillRepeatedly([&selectedIdx](TrackEnvelope*, int idx, double*, double*,
+                                     int*, double*, bool* sel, bool*) {
+        EXPECT_FALSE(*sel);
+        selectedIdx.push_back(idx);
+        return true;
+      });
+
+  UnselectAllTempoMarkers();
+
+  EXPECT_EQ((std::vector<int>{0, 1, 2}), selectedIdx);
+}
+
+TEST_F(UnselectAllTempoMarkersTest, DoesNothingWithoutTempoPoints) {
+  TrackEnvelope* tempoEnv = reinterpret_cast<TrackEnvelope*>(0x1);
+  ON_CALL(reaper, GetTrackEnvelopeByName(_, _))
+      .WillByDefault(testing::Return(tempoEnv));
+  EXPECT_CALL(reaper, CountEnvelopePoints(tempoEnv))
+      .WillOnce(testing::Return(0));
+  EXPECT_CALL(reaper, SetEnvelopePoint(_, _, _, _, _, _, _, _)).Times(0);
+
+  UnselectAllTempoMarkers();
+}
+
+using UpdateTempoTimelineTest = TempoMarkerTest;
+
+TEST_F(UpdateTempoTimelineTest, RewritesFirstMarkerAndRefreshesTimeline) {
+  EXPECT_CALL(reaper, GetTempoTimeSigMarker(_, 0, _, _, _, _, _, _, _))
+      .WillOnce([](ReaProject*, int, double* timepos, int*, double*,
+                   double* bpm, int* num, int* denom, bool* linear) {
+        *timepos = 4.0;
+        *bpm = 150.0;
+        *num = 6;
+        *denom = 8;
+        *linear = true;
+        return true;
+      });
+  EXPECT_CALL(reaper, SetTempoTimeSigMarker(nullptr, 0, 4.0, -1, -1.0, 150.0, 6,
+                                            8, true))
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(reaper, UpdateTimeline()).Times(1);
+
+  UpdateTempoTimeline();
+}
+
 }  // namespace
