@@ -6,39 +6,7 @@
 include(GoogleTest)
 
 add_library(sws_breeder_tests OBJECT
-  BR_EnvelopeCommit_test.cpp
-  BR_EnvelopeUtil_AverageProjTempo_test.cpp
-  BR_EnvelopeUtil_CalculateMeasureAtPosition_test.cpp
-  BR_EnvelopeUtil_CalculateMiddlePoint_test.cpp
-  BR_EnvelopeUtil_CalculatePositionAtMeasure_test.cpp
-  BR_EnvelopeUtil_CalculateSplitMiddlePoints_test.cpp
-  BR_EnvelopeUtil_CalculateTempoAtPosition_test.cpp
-  BR_EnvelopeUtil_ConstructReceiveEnv_test.cpp
-  BR_EnvelopeUtil_CountTrackEnvelopePanels_test.cpp
-  BR_EnvelopeUtil_EnvVis_test.cpp
-  BR_EnvelopeUtil_FindClosestTempoMarker_test.cpp
-  BR_EnvelopeUtil_FindNextTempoMarker_test.cpp
-  BR_EnvelopeUtil_FindPreviousTempoMarker_test.cpp
-  BR_EnvelopeUtil_FindTempoMarker_test.cpp
-  BR_EnvelopeUtil_GetDefaultPointShape_test.cpp
-  BR_EnvelopeUtil_GetEffectiveAutomationMode_test.cpp
-  BR_EnvelopeUtil_GetEnvId_test.cpp
-  BR_EnvelopeUtil_GetEnvParent_test.cpp
-  BR_EnvelopeUtil_GetEnvType_test.cpp
-  BR_EnvelopeUtil_GetProjectSettingsTempo_test.cpp
-  BR_EnvelopeUtil_GetSelPoints_test.cpp
-  BR_EnvelopeUtil_GetSendEnvEffectiveAutomationMode_test.cpp
-  BR_EnvelopeUtil_GetTakeEnv_test.cpp
-  BR_EnvelopeUtil_GetTakeEnvParent_test.cpp
-  BR_EnvelopeUtil_GetTempoEnv_test.cpp
-  BR_EnvelopeUtil_GetVolEnv_test.cpp
-  BR_EnvelopeUtil_GetVolEnvPreFX_test.cpp
-  BR_EnvelopeUtil_InitTempoMap_test.cpp
-  BR_EnvelopeUtil_RemoveTempoMap_test.cpp
-  BR_EnvelopeUtil_ShowSendEnvelopes_test.cpp
-  BR_EnvelopeUtil_ToggleShowSendEnvelope_test.cpp
-  BR_EnvelopeUtil_UnselectAllTempoMarkers_test.cpp
-  BR_EnvelopeUtil_UpdateTempoTimeline_test.cpp
+  BR_EnvelopeUtil_test.cpp
   SwsStubs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_EnvelopeUtil.cpp
 )
