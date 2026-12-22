@@ -1,7 +1,7 @@
 # Unit tests for Breeder code that runs without REAPER.
 #
-# REAPER API functions are replaced by the gmock fakes in sws_reaper_mock (tests/)
-# and the SWS helpers that BR_EnvelopeUtil.cpp needs are stubbed (SwsStubs.cpp).
+# REAPER API functions are replaced by the gmock fakes in sws_reaper_mock (tests/).
+# The extension's real sources are linked from sws_extension_static (tests/).
 
 include(GoogleTest)
 
@@ -10,8 +10,6 @@ add_library(sws_breeder_tests OBJECT
   BR_Tempo_test.cpp
   BR_TempoDlg_test.cpp
   BR_Update_test.cpp
-  SwsStubs.cpp
-  TempoStubs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_EnvelopeUtil.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_Tempo.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_TempoDlg.cpp
@@ -24,6 +22,6 @@ add_executable(breeder_unit_tests
   $<TARGET_OBJECTS:sws_breeder_tests>
   $<TARGET_OBJECTS:sws_test_shared>
 )
-target_link_libraries(breeder_unit_tests PRIVATE sws_reaper_mock sws_test_shared GTest::gmock_main WDL::WDL JNetLib::JNetLib)
+target_link_libraries(breeder_unit_tests PRIVATE sws_reaper_mock sws_test_shared sws_extension_static GTest::gmock_main WDL::WDL JNetLib::JNetLib)
 
 gtest_discover_tests(breeder_unit_tests)

@@ -17,7 +17,10 @@ inline void SetEnvelopesLocked(ConfigVarMap& vars, bool locked) {
   SetConfigVar(vars, "projsellock", locked ? (1 << 14) | 0x3FFF : 0);
 }
 
-// Counts of __localizeDialog() calls since the last ResetLocalizedDialogs().
-// Mode 0 creates a modeless window, mode 1 runs a modal DialogBox.
+// Counts of SWELL dialog calls since the last ResetLocalizedDialogs(), while
+// InstallFakeSwellDialogs() is active. Mode 0 creates a modeless window, mode 1
+// runs a modal DialogBox.
 void ResetLocalizedDialogs();
 int LocalizedDialogCount(int mode);
+void InstallFakeSwellDialogs();
+void UninstallFakeSwellDialogs();

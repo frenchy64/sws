@@ -28,6 +28,10 @@
   X(MediaItem*, GetMediaItem, (ReaProject*, int))                            \
   X(int, CountTakes, (MediaItem*))                                           \
   X(MediaItem_Take*, GetTake, (MediaItem*, int))                             \
+  X(MediaItem_Take*, GetMediaItemTake, (MediaItem*, int))                    \
+  X(PCM_source*, GetMediaItemTake_Source, (MediaItem_Take*))                 \
+  X(double, GetMediaItemTakeInfo_Value, (MediaItem_Take*, const char*))      \
+  X(int, SetTakeStretchMarker, (MediaItem_Take*, int, double, const double*)) \
   X(int, CountTakeEnvelopes, (MediaItem_Take*))                              \
   X(TrackEnvelope*, GetTakeEnvelope, (MediaItem_Take*, int))                 \
   X(TrackEnvelope*, GetTakeEnvelopeByName, (MediaItem_Take*, const char*))   \
@@ -65,6 +69,8 @@
   X(bool, SetMediaItemInfo_Value, (MediaItem*, const char*, double))         \
   X(double, GetCursorPositionEx, (ReaProject*))                              \
   X(double, GetPlayPositionEx, (ReaProject*))                                \
+  X(int, GetPlayStateEx, (ReaProject*))                                      \
+  X(int, plugin_register, (const char*, void*))                              \
   X(double, GetHZoomLevel, ())                                               \
   X(void, SetEditCurPos2, (ReaProject*, double, bool, bool))                 \
   X(void, Undo_BeginBlock2, (ReaProject*))                                   \
@@ -74,6 +80,12 @@
   X(double, TimeMap_QNToTime_abs, (ReaProject*, double))                     \
   X(double, TimeMap2_timeToBeats,                                            \
     (ReaProject*, double, int*, int*, double*, int*))                        \
+  X(double, TimeMap2_beatsToTime, (ReaProject*, double, const int*))         \
+  X(double, SnapToGrid, (ReaProject*, double))                               \
+  X(double, TimeMap_QNToTime, (double))                                      \
+  X(int, GetNumTracks, ())                                                   \
+  X(MediaItem*, GetTrackMediaItem, (MediaTrack*, int))                       \
+  X(int, GetTrackNumMediaItems, (MediaTrack*))                               \
   X(int, NamedCommandLookup, (const char*))
 
 #define REAPER_API_MOCK_DECLARE_METHOD(ret, name, args) \

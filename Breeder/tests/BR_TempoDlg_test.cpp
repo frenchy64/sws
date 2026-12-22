@@ -12,7 +12,6 @@
 #include <string>
 
 #include "ReaperApiMock.h"
-#include "TempoStubs.h"
 #include "resource.h"
 
 namespace {

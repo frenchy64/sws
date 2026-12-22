@@ -12,16 +12,6 @@
 #include "SnM/SnM_ChunkParserPatcher.h"
 #include "WDL/localize/localize.h"
 
-int g_disable_chunk_guid_filtering = 0;
-
-void SaveWindowPos(HWND, const char*) {}
-
-void RestoreWindowPos(HWND, const char*, bool) {}
-
-WDL_DLGRET SNM_HookThemeColorsMessage(HWND, UINT, WPARAM, LPARAM, bool) {
-  return 0;
-}
-
 namespace {
 int g_modelessDialogs = 0;
 int g_modalDialogs = 0;
@@ -36,15 +26,31 @@ int LocalizedDialogCount(int mode) {
   return mode == 1 ? g_modalDialogs : g_modelessDialogs;
 }
 
-HWND g_hwndParent = nullptr;
+namespace {
+int FakeSwellDialogBox(SWELL_DialogResourceIndex*, const char*, HWND, DLGPROC,
+                       LPARAM) {
+  ++g_modalDialogs;
+  return 0;
+}
 
-HWND __localizeDialog(HINSTANCE, const char*, HWND, DLGPROC, LPARAM, int mode) {
-  if (mode == 1) {
-    ++g_modalDialogs;
-    return nullptr;
-  }
+HWND FakeSwellCreateDialog(SWELL_DialogResourceIndex*, const char*, HWND,
+                           DLGPROC, LPARAM) {
   ++g_modelessDialogs;
   return reinterpret_cast<HWND>(static_cast<intptr_t>(g_modelessDialogs));
 }
 
-const char* __localizeFunc(const char* str, const char*, int) { return str; }
+decltype(SWELL_DialogBox) savedDialogBox = nullptr;
+decltype(SWELL_CreateDialog) savedCreateDialog = nullptr;
+}  // namespace
+
+void InstallFakeSwellDialogs() {
+  savedDialogBox = SWELL_DialogBox;
+  savedCreateDialog = SWELL_CreateDialog;
+  SWELL_DialogBox = &FakeSwellDialogBox;
+  SWELL_CreateDialog = &FakeSwellCreateDialog;
+}
+
+void UninstallFakeSwellDialogs() {
+  SWELL_DialogBox = savedDialogBox;
+  SWELL_CreateDialog = savedCreateDialog;
+}

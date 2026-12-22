@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,9 +18,9 @@
 #include <vector>
 
 #include "Breeder/BR_EnvelopeUtil.h"
+#include "Breeder/BR_Util.h"
 #include "ReaperApiMock.h"
 #include "SharedStubs.h"
-#include "TempoStubs.h"
 
 namespace {
 
@@ -71,8 +72,8 @@ class TempoTest : public testing::Test {
     using testing::Return;
     using testing::StrEq;
 
-    ResetTempoStubs();
     ResetLocalizedDialogs();
+    InstallFakeSwellDialogs();
     destroyedWindows.clear();
     shellExecuteUrls.clear();
     shellExecuteUrls.clear();
@@ -212,8 +213,55 @@ class TempoTest : public testing::Test {
 
     ON_CALL(reaper, get_config_var(_, _))
         .WillByDefault([this](const char* name, int* size) -> void* {
+          auto dbl = doubleConfigVars.find(name);
+          if (dbl != doubleConfigVars.end()) {
+            if (size) *size = sizeof(double);
+            return &dbl->second;
+          }
           if (size) *size = sizeof(int);
           return &configVars[name];
+        });
+
+    // A grid line every 2 quarter notes, i.e. every second at 120 BPM
+    doubleConfigVars["projgriddiv"] = 2.0;
+
+    ON_CALL(reaper, TimeMap_timeToQN(_)).WillByDefault([this](double time) {
+      return TimeToQN(time);
+    });
+    ON_CALL(reaper, TimeMap_timeToQN_abs(_, _))
+        .WillByDefault([this](ReaProject*, double time) {
+          return TimeToQN(time);
+        });
+    ON_CALL(reaper, TimeMap_QNToTime(_)).WillByDefault([this](double qn) {
+      return QNToTime(qn);
+    });
+    ON_CALL(reaper, TimeMap_QNToTime_abs(_, _))
+        .WillByDefault([this](ReaProject*, double qn) { return QNToTime(qn); });
+    ON_CALL(reaper, TimeMap2_timeToBeats(_, _, _, _, _, _))
+        .WillByDefault([this](ReaProject*, double time, int* measures, int* cml,
+                              double* fullBeats, int* cdenom) {
+          const double qn = TimeToQN(time);
+          if (measures) *measures = static_cast<int>(std::floor(qn / 4));
+          if (cml) *cml = 4;
+          if (fullBeats) *fullBeats = qn;
+          if (cdenom) *cdenom = 4;
+          return std::fmod(qn, 4.0);
+        });
+    ON_CALL(reaper, TimeMap_GetTimeSigAtTime(_, _, _, _, _))
+        .WillByDefault([](ReaProject*, double, int* num, int* den, double*) {
+          if (num) *num = 4;
+          if (den) *den = 4;
+        });
+    ON_CALL(reaper, TimeMap2_beatsToTime(_, _, _))
+        .WillByDefault([this](ReaProject*, double beats, const int* measures) {
+          return QNToTime((measures ? *measures * 4.0 : 0.0) + beats);
+        });
+    ON_CALL(reaper, SnapToGrid(_, _))
+        .WillByDefault([this](ReaProject*, double time) {
+          auto grid = doubleConfigVars.find("projgriddiv");
+          const double div =
+              grid != doubleConfigVars.end() ? grid->second : MAX_GRID_DIV;
+          return QNToTime(std::round(TimeToQN(time) / div) * div);
         });
 
     ReaperApiMock::Install(reaper);
@@ -225,7 +273,33 @@ class TempoTest : public testing::Test {
     ShellExecute = nullptr;
     RefreshToolbar = nullptr;
     GetPrivateProfileString = savedGetPrivateProfileString;
+    UninstallFakeSwellDialogs();
     ReaperApiMock::Uninstall();
+  }
+
+  // Quarter-note position of a time on the fake tempo map. Each point's bpm
+  // holds until the next point.
+  double TimeToQN(double time) const {
+    double qn = 0;
+    for (size_t i = 0; i < points.size(); ++i) {
+      const double start = points[i].time;
+      if (time <= start) break;
+      const double end =
+          i + 1 < points.size() ? std::min(time, points[i + 1].time) : time;
+      qn += (end - start) * points[i].bpm / 60.0;
+    }
+    return qn;
+  }
+
+  double QNToTime(double qn) const {
+    for (size_t i = 0; i + 1 < points.size(); ++i) {
+      const double segQN =
+          (points[i + 1].time - points[i].time) * points[i].bpm / 60.0;
+      if (qn <= segQN) return points[i].time + qn * 60.0 / points[i].bpm;
+      qn -= segQN;
+    }
+    const FakePoint& last = points.back();
+    return last.time + qn * 60.0 / last.bpm;
   }
 
   std::vector<double> Times() const {
@@ -280,6 +354,7 @@ class TempoTest : public testing::Test {
   testing::NiceMock<ReaperApiMock> reaper;
   std::vector<FakePoint> points;
   ConfigVarMap configVars;
+  std::map<std::string, double> doubleConfigVars;
   decltype(GetPrivateProfileString) savedGetPrivateProfileString = nullptr;
   std::vector<double> editCursorSets;
   double cursor = 0;
@@ -290,11 +365,21 @@ class TempoTest : public testing::Test {
 
 namespace MoveGridToMouseInit_tests {
 
-TEST(MoveGridToMouseInitTest, RegistersThreeContinuousActions) {
-  ResetTempoStubs();
+TEST_F(TempoTest, RegistersThreeContinuousActions) {
+  std::vector<std::string> ids;
+  int nextCmd = 1000;
+  ON_CALL(reaper, plugin_register(testing::StrEq("command_id"), testing::_))
+      .WillByDefault([&](const char*, void* id) {
+        ids.push_back(static_cast<const char*>(id));
+        return nextCmd++;
+      });
+  ON_CALL(reaper, plugin_register(testing::StrEq("gaccel"), testing::_))
+      .WillByDefault(testing::Return(1));
+
   MoveGridToMouseInit();
-  EXPECT_EQ(std::vector<int>({0, 1, 2}), RegisteredContinuousActionIds());
-  ResetTempoStubs();
+  EXPECT_THAT(ids, testing::ElementsAre("BR_MOVE_CLOSEST_TEMPO_MOUSE",
+                                        "BR_MOVE_GRID_TO_MOUSE",
+                                        "BR_MOVE_M_GRID_TO_MOUSE"));
 }
 
 }  // namespace MoveGridToMouseInit_tests
@@ -324,7 +409,7 @@ TEST_F(MoveGridToEditPlayCursorTest,
 
 TEST_F(MoveGridToEditPlayCursorTest, PlayCursorDoesNotMoveEditCursor) {
   points[2].bpm = 100;
-  SetIsPlaying(true);
+  ON_CALL(reaper, GetPlayStateEx(testing::_)).WillByDefault(testing::Return(1));
   playPosition = 1.8;
   COMMAND_T ct = MakeCommand(1);
   MoveGridToEditPlayCursor(&ct);
@@ -425,16 +510,66 @@ TEST_F(DeleteTempoPreserveItemsTest, RemovesSelectedMarkers) {
 
 namespace TempoAtGrid_tests {
 
-using TempoAtGridTest = TempoTest;
+using testing::_;
+using testing::Return;
+
+// Stretch markers are written through the REAPER take API, so the fixture
+// provides one item from 0 to 10 s at unit playrate. Markers therefore land at
+// their grid positions.
+class FakePcmSource : public PCM_source {
+ public:
+  PCM_source* Duplicate() override { return nullptr; }
+  bool IsAvailable() override { return true; }
+  const char* GetType() override { return "WAVE"; }
+  bool SetFileName(const char*) override { return false; }
+  int GetNumChannels() override { return 2; }
+  double GetSampleRate() override { return 44100; }
+  double GetLength() override { return 10; }
+  int PropertiesWindow(HWND) override { return 0; }
+  void GetSamples(PCM_source_transfer_t*) override {}
+  void GetPeakInfo(PCM_source_peaktransfer_t*) override {}
+  void SaveState(ProjectStateContext*) override {}
+  int LoadState(const char*, ProjectStateContext*) override { return -1; }
+  void Peaks_Clear(bool) override {}
+  int PeaksBuild_Begin() override { return 0; }
+  int PeaksBuild_Run() override { return 0; }
+  void PeaksBuild_Finish() override {}
+};
+
+class TempoAtGridTest : public TempoTest {
+ protected:
+  void SetUp() override {
+    TempoTest::SetUp();
+    ON_CALL(reaper, CountMediaItems(_)).WillByDefault(Return(1));
+    ON_CALL(reaper, GetMediaItem(_, 0)).WillByDefault(Return(item));
+    ON_CALL(reaper, CountTakes(item)).WillByDefault(Return(1));
+    ON_CALL(reaper, GetMediaItemTake(item, 0)).WillByDefault(Return(take));
+    ON_CALL(reaper, GetMediaItemTake_Source(take)).WillByDefault(Return(&source));
+    ON_CALL(reaper, GetMediaItemTakeInfo_Value(take, _)).WillByDefault(Return(1.0));
+    ON_CALL(reaper, GetMediaItemInfo_Value(item, _))
+        .WillByDefault([](MediaItem*, const char* name) {
+          return std::strcmp(name, "D_LENGTH") == 0 ? 10.0 : 0.0;
+        });
+  }
+
+  int itemTag = 0;
+  int takeTag = 0;
+  MediaItem* item = reinterpret_cast<MediaItem*>(&itemTag);
+  MediaItem_Take* take = reinterpret_cast<MediaItem_Take*>(&takeTag);
+  FakePcmSource source;
+};
 
 TEST_F(TempoAtGridTest, NothingSelectedDoesNothing) {
+  EXPECT_CALL(reaper, SetTakeStretchMarker(_, _, _, _)).Times(0);
   COMMAND_T ct = MakeCommand(0);
   TempoAtGrid(&ct);
   EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());
-  EXPECT_TRUE(StretchMarkersInserted().empty());
 }
 
 TEST_F(TempoAtGridTest, AddsMarkersOnGridLinesInsideSelectedSegment) {
+  EXPECT_CALL(reaper, SetTakeStretchMarker(take, -1, testing::DoubleEq(3.0), _))
+      .Times(1);
+
   SelectPoints({0});  // segment 0..1 has no grid line strictly inside it
   COMMAND_T ct = MakeCommand(0);
   TempoAtGrid(&ct);
@@ -444,7 +579,6 @@ TEST_F(TempoAtGridTest, AddsMarkersOnGridLinesInsideSelectedSegment) {
   ct = MakeCommand(0);
   TempoAtGrid(&ct);
   EXPECT_EQ(std::vector<double>({0, 1, 2, 3, 4}), Times());
-  EXPECT_EQ(std::vector<double>({3}), StretchMarkersInserted());
 }
 
 }  // namespace TempoAtGrid_tests

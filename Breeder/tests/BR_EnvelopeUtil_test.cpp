@@ -454,8 +454,8 @@ TEST_F(AverageProjTempoTest, UsesTempoAtStartWhenNoMarkers) {
   EXPECT_DOUBLE_EQ(90.0, AverageProjTempo());
 }
 
-// EndOfProject() is stubbed to 0 in SwsStubs.cpp, so the project length is
-// the time of the last tempo marker.
+// With no media items, EndOfProject() returns 0, so the project length is the
+// time of the last tempo marker.
 TEST_F(AverageProjTempoTest, AveragesOverLengthOfLastMarker) {
   timePositions = {0.0, 4.0, 10.0};
   EXPECT_CALL(reaper, TimeMap_timeToQN(10.0)).WillOnce(testing::Return(12.0));

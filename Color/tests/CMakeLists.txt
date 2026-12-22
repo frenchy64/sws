@@ -2,13 +2,12 @@
 #
 # The REAPER ini-file access used by PersistColors() and UpdateCustomColors() is
 # faked by sws_reaper_mock (tests/). The rest of Color.cpp is linked against
-# stubs in ColorStubs.cpp.
+# the extension's real sources (sws_extension_static, tests/).
 
 include(GoogleTest)
 
 add_library(sws_color_tests OBJECT
   Color_test.cpp
-  ColorStubs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../Color.cpp
 )
 target_link_libraries(sws_color_tests PUBLIC sws_reaper_mock GTest::gmock WDL::WDL)
