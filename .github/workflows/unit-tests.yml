@@ -10,6 +10,20 @@ permissions:
   contents: read
 
 jobs:
+  format-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install clang-format
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format
+
+      - name: Check test formatting
+        run: ./format-tests.sh --dry-run --Werror
+
   unit-tests:
     runs-on: ubuntu-24.04
     steps:
