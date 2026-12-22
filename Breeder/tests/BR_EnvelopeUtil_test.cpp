@@ -220,4 +220,86 @@ TEST(CalculateTempoAtPositionTest, ExtrapolatesBeyondEndTime) {
                    CalculateTempoAtPosition(100.0, 200.0, 0.0, 10.0, 20.0));
 }
 
+// With constant tempo, measures = seconds * bpm / 240.
+TEST(CalculateMeasureAtPositionTest, ConstantTempoIsTimeTimesBpmOver240) {
+  EXPECT_DOUBLE_EQ(1.0, CalculateMeasureAtPosition(120.0, 120.0, 10.0, 2.0));
+  EXPECT_DOUBLE_EQ(2.0, CalculateMeasureAtPosition(120.0, 120.0, 10.0, 4.0));
+}
+
+// Integral of the linear ramp 100 + 10t over [0, 10] divided by 240.
+TEST(CalculateMeasureAtPositionTest, IntegratesLinearRamp) {
+  EXPECT_DOUBLE_EQ(6.25, CalculateMeasureAtPosition(100.0, 200.0, 10.0, 10.0));
+}
+
+TEST(CalculatePositionAtMeasureTest, ConstantTempoIsMeasureTimes240OverBpm) {
+  EXPECT_DOUBLE_EQ(2.0, CalculatePositionAtMeasure(120.0, 120.0, 10.0, 1.0));
+}
+
+TEST(CalculatePositionAtMeasureTest, InvertsLinearRamp) {
+  EXPECT_NEAR(10.0, CalculatePositionAtMeasure(100.0, 200.0, 10.0, 6.25), 1e-9);
+}
+
+TEST(CalculatePositionAtMeasureTest, RoundTripsWithMeasureAtPosition) {
+  double measure = CalculateMeasureAtPosition(90.0, 150.0, 8.0, 5.0);
+  EXPECT_NEAR(5.0, CalculatePositionAtMeasure(90.0, 150.0, 8.0, measure), 1e-9);
+}
+
+TEST(CalculateMiddlePointTest, ConstantTempoPlacesMiddleAtHalfTime) {
+  double middleTime = 0.0;
+  double middleBpm = 0.0;
+  CalculateMiddlePoint(&middleTime, &middleBpm, 2.0, 0.0, 4.0, 120.0, 120.0);
+
+  EXPECT_NEAR(2.0, middleTime, 1e-9);
+  EXPECT_NEAR(120.0, middleBpm, 1e-9);
+}
+
+// The middle point splits the measure count in half and its BPM matches the ramp.
+TEST(CalculateMiddlePointTest, RampSplitsMeasureInHalf) {
+  double middleTime = 0.0;
+  double middleBpm = 0.0;
+  CalculateMiddlePoint(&middleTime, &middleBpm, 6.25, 0.0, 10.0, 100.0, 200.0);
+
+  EXPECT_NEAR(3.125, CalculateMeasureAtPosition(100.0, 200.0, 10.0, middleTime),
+              1e-6);
+  EXPECT_NEAR(CalculateTempoAtPosition(100.0, 200.0, 0.0, 10.0, middleTime),
+              middleBpm, 1e-6);
+}
+
+TEST(CalculateSplitMiddlePointsTest, EvenSplitAtConstantTempo) {
+  double time1 = 0.0, time2 = 0.0, bpm1 = 0.0, bpm2 = 0.0;
+  CalculateSplitMiddlePoints(&time1, &time2, &bpm1, &bpm2, 0.5, 2.0, 0.0, 2.0,
+                             4.0, 120.0, 120.0, 120.0);
+
+  EXPECT_NEAR(1.0, time1, 1e-9);
+  EXPECT_NEAR(3.0, time2, 1e-9);
+  EXPECT_NEAR(120.0, bpm1, 1e-9);
+  EXPECT_NEAR(120.0, bpm2, 1e-9);
+}
+
+TEST(CalculateSplitMiddlePointsTest, UnevenSplitAtConstantTempo) {
+  double time1 = 0.0, time2 = 0.0, bpm1 = 0.0, bpm2 = 0.0;
+  CalculateSplitMiddlePoints(&time1, &time2, &bpm1, &bpm2, 0.25, 2.0, 0.0, 2.0,
+                             4.0, 120.0, 120.0, 120.0);
+
+  EXPECT_NEAR(1.5, time1, 1e-9);
+  EXPECT_NEAR(2.5, time2, 1e-9);
+  EXPECT_NEAR(120.0, bpm1, 1e-9);
+  EXPECT_NEAR(120.0, bpm2, 1e-9);
+}
+
+// The first split point covers (1 - splitRatio) / 2 of the measure on the start-to-middle ramp.
+TEST(CalculateSplitMiddlePointsTest, FirstPointCoversLeadingMeasureOnRamp) {
+  double middleTime = 0.0, middleBpm = 0.0;
+  CalculateMiddlePoint(&middleTime, &middleBpm, 6.25, 0.0, 10.0, 100.0, 200.0);
+
+  double time1 = 0.0, time2 = 0.0, bpm1 = 0.0, bpm2 = 0.0;
+  CalculateSplitMiddlePoints(&time1, &time2, &bpm1, &bpm2, 0.5, 6.25, 0.0,
+                             middleTime, 10.0, 100.0, middleBpm, 200.0);
+
+  EXPECT_NEAR(6.25 * 0.25,
+              CalculateMeasureAtPosition(100.0, middleBpm, middleTime, time1),
+              1e-6);
+  EXPECT_LT(time1, time2);
+}
+
 }  // namespace
