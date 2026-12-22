@@ -4,6 +4,80 @@
 
 #include "stdafx.h"
 
+// X-macro listing every mocked REAPER function as X(return, name, (params)).
+// Used to declare the gmock methods here and to wire up the REAPER function
+// pointers in ReaperApiMock.cpp.
+#define REAPER_API_MOCK_FUNCTIONS(X)                                          \
+  X(int, CountTracks, (ReaProject*))                                          \
+  X(MediaTrack*, GetTrack, (ReaProject*, int))                                \
+  X(MediaTrack*, GetMasterTrack, (ReaProject*))                               \
+  X(MediaTrack*, CSurf_TrackFromID, (int, bool))                              \
+  X(int, CSurf_TrackToID, (MediaTrack*, bool))                                \
+  X(TrackEnvelope*, GetTrackEnvelope, (MediaTrack*, int))                     \
+  X(TrackEnvelope*, GetTrackEnvelopeByName, (MediaTrack*, const char*))       \
+  X(int, CountTrackEnvelopes, (MediaTrack*))                                  \
+  X(double, GetMediaTrackInfo_Value, (MediaTrack*, const char*))              \
+  X(int, GetTrackNumSends, (MediaTrack*, int))                                \
+  X(void*, GetSetTrackSendInfo, (MediaTrack*, int, int, const char*, void*))  \
+  X(double, GetTrackSendInfo_Value, (MediaTrack*, int, int, const char*))     \
+  X(int, GetGlobalAutomationOverride, ())                                     \
+  X(double, GetEnvelopeInfo_Value, (TrackEnvelope*, const char*))             \
+  X(bool, GetEnvelopeName, (TrackEnvelope*, char*, int))                      \
+  X(bool, GetSetEnvelopeState, (TrackEnvelope*, char*, int))                  \
+  X(int, CountMediaItems, (ReaProject*))                                      \
+  X(MediaItem*, GetMediaItem, (ReaProject*, int))                             \
+  X(int, CountTakes, (MediaItem*))                                            \
+  X(MediaItem_Take*, GetTake, (MediaItem*, int))                              \
+  X(int, CountTakeEnvelopes, (MediaItem_Take*))                               \
+  X(TrackEnvelope*, GetTakeEnvelope, (MediaItem_Take*, int))                  \
+  X(TrackEnvelope*, GetTakeEnvelopeByName, (MediaItem_Take*, const char*))    \
+  X(int, CountTempoTimeSigMarkers, (ReaProject*))                             \
+  X(bool, GetTempoTimeSigMarker,                                              \
+    (ReaProject*, int, double*, int*, double*, double*, int*, int*, bool*))   \
+  X(void, TimeMap_GetTimeSigAtTime, (ReaProject*, double, int*, int*, double*)) \
+  X(bool, SetTempoTimeSigMarker,                                              \
+    (ReaProject*, int, double, int, double, double, int, int, bool))          \
+  X(double, TimeMap_timeToQN, (double))                                       \
+  X(void, GetProjectTimeSignature2, (ReaProject*, double*, double*))          \
+  X(int, CountEnvelopePoints, (TrackEnvelope*))                               \
+  X(bool, GetEnvelopePoint,                                                   \
+    (TrackEnvelope*, int, double*, double*, int*, double*, bool*))            \
+  X(bool, SetEnvelopePoint,                                                   \
+    (TrackEnvelope*, int, double*, double*, int*, double*, bool*, bool*))     \
+  X(bool, InsertEnvelopePoint,                                                \
+    (TrackEnvelope*, double, double, int, double, bool, bool*))               \
+  X(bool, DeleteEnvelopePointRange, (TrackEnvelope*, double, double))         \
+  X(bool, Envelope_SortPoints, (TrackEnvelope*))                              \
+  X(int, GetEnvelopeScalingMode, (TrackEnvelope*))                            \
+  X(char*, GetSetObjectState, (void*, const char*))                           \
+  X(void, FreeHeapPtr, (void*))                                               \
+  X(void, PreventUIRefresh, (int))                                            \
+  X(void, UpdateArrange, ())                                                  \
+  X(void, UpdateTimeline, ())                                                 \
+  X(void*, get_config_var, (const char*, int*))                               \
+  X(int, projectconfig_var_getoffs, (const char*, int*))                      \
+  X(void*, projectconfig_var_addr, (ReaProject*, int))                        \
+  X(const char*, get_ini_file, ())                                            \
+  X(int, CountSelectedMediaItems, (ReaProject*))                              \
+  X(MediaItem*, GetSelectedMediaItem, (ReaProject*, int))                     \
+  X(double, GetMediaItemInfo_Value, (MediaItem*, const char*))                \
+  X(bool, SetMediaItemInfo_Value, (MediaItem*, const char*, double))          \
+  X(double, GetCursorPositionEx, (ReaProject*))                               \
+  X(double, GetPlayPositionEx, (ReaProject*))                                 \
+  X(double, GetHZoomLevel, ())                                                \
+  X(void, SetEditCurPos2, (ReaProject*, double, bool, bool))                  \
+  X(void, Undo_BeginBlock2, (ReaProject*))                                    \
+  X(void, Undo_EndBlock2, (ReaProject*, const char*, int))                    \
+  X(void, Undo_OnStateChangeEx2, (ReaProject*, const char*, int, int))        \
+  X(double, TimeMap_timeToQN_abs, (ReaProject*, double))                      \
+  X(double, TimeMap_QNToTime_abs, (ReaProject*, double))                      \
+  X(double, TimeMap2_timeToBeats,                                             \
+    (ReaProject*, double, int*, int*, double*, int*))                         \
+  X(int, NamedCommandLookup, (const char*))
+
+#define REAPER_API_MOCK_DECLARE_METHOD(ret, name, args) \
+  MOCK_METHOD(ret, name, args);
+
 // gmock stand-in for the REAPER API functions reached by the code under test.
 // Install() points the REAPER function pointers at this object and Uninstall()
 // clears them again. Use testing::NiceMock to ignore uninteresting calls.
@@ -12,85 +86,5 @@ class ReaperApiMock {
   static void Install(ReaperApiMock& mock);
   static void Uninstall();
 
-  MOCK_METHOD(int, CountTracks, (ReaProject*));
-  MOCK_METHOD(MediaTrack*, GetTrack, (ReaProject*, int));
-  MOCK_METHOD(MediaTrack*, GetMasterTrack, (ReaProject*));
-  MOCK_METHOD(MediaTrack*, CSurf_TrackFromID, (int, bool));
-  MOCK_METHOD(int, CSurf_TrackToID, (MediaTrack*, bool));
-  MOCK_METHOD(TrackEnvelope*, GetTrackEnvelope, (MediaTrack*, int));
-  MOCK_METHOD(TrackEnvelope*, GetTrackEnvelopeByName,
-              (MediaTrack*, const char*));
-  MOCK_METHOD(int, CountTrackEnvelopes, (MediaTrack*));
-  MOCK_METHOD(double, GetMediaTrackInfo_Value, (MediaTrack*, const char*));
-  MOCK_METHOD(int, GetTrackNumSends, (MediaTrack*, int));
-  MOCK_METHOD(void*, GetSetTrackSendInfo,
-              (MediaTrack*, int, int, const char*, void*));
-  MOCK_METHOD(double, GetTrackSendInfo_Value,
-              (MediaTrack*, int, int, const char*));
-  MOCK_METHOD(int, GetGlobalAutomationOverride, ());
-
-  MOCK_METHOD(double, GetEnvelopeInfo_Value, (TrackEnvelope*, const char*));
-  MOCK_METHOD(bool, GetEnvelopeName, (TrackEnvelope*, char*, int));
-  MOCK_METHOD(bool, GetSetEnvelopeState, (TrackEnvelope*, char*, int));
-
-  MOCK_METHOD(int, CountMediaItems, (ReaProject*));
-  MOCK_METHOD(MediaItem*, GetMediaItem, (ReaProject*, int));
-  MOCK_METHOD(int, CountTakes, (MediaItem*));
-  MOCK_METHOD(MediaItem_Take*, GetTake, (MediaItem*, int));
-  MOCK_METHOD(int, CountTakeEnvelopes, (MediaItem_Take*));
-  MOCK_METHOD(TrackEnvelope*, GetTakeEnvelope, (MediaItem_Take*, int));
-  MOCK_METHOD(TrackEnvelope*, GetTakeEnvelopeByName,
-              (MediaItem_Take*, const char*));
-  MOCK_METHOD(int, CountTempoTimeSigMarkers, (ReaProject*));
-  MOCK_METHOD(bool, GetTempoTimeSigMarker,
-              (ReaProject*, int, double*, int*, double*, double*, int*, int*,
-               bool*));
-  MOCK_METHOD(void, TimeMap_GetTimeSigAtTime,
-              (ReaProject*, double, int*, int*, double*));
-  MOCK_METHOD(bool, SetTempoTimeSigMarker,
-              (ReaProject*, int, double, int, double, double, int, int, bool));
-  MOCK_METHOD(double, TimeMap_timeToQN, (double));
-  MOCK_METHOD(void, GetProjectTimeSignature2, (ReaProject*, double*, double*));
-
-  MOCK_METHOD(int, CountEnvelopePoints, (TrackEnvelope*));
-  MOCK_METHOD(bool, GetEnvelopePoint,
-              (TrackEnvelope*, int, double*, double*, int*, double*, bool*));
-  MOCK_METHOD(bool, SetEnvelopePoint,
-              (TrackEnvelope*, int, double*, double*, int*, double*, bool*,
-               bool*));
-  MOCK_METHOD(bool, InsertEnvelopePoint,
-              (TrackEnvelope*, double, double, int, double, bool, bool*));
-  MOCK_METHOD(bool, DeleteEnvelopePointRange, (TrackEnvelope*, double, double));
-  MOCK_METHOD(bool, Envelope_SortPoints, (TrackEnvelope*));
-  MOCK_METHOD(int, GetEnvelopeScalingMode, (TrackEnvelope*));
-  MOCK_METHOD(char*, GetSetObjectState, (void*, const char*));
-  MOCK_METHOD(void, FreeHeapPtr, (void*));
-
-  MOCK_METHOD(void, PreventUIRefresh, (int));
-  MOCK_METHOD(void, UpdateArrange, ());
-  MOCK_METHOD(void, UpdateTimeline, ());
-
-  MOCK_METHOD(void*, get_config_var, (const char*, int*));
-  MOCK_METHOD(int, projectconfig_var_getoffs, (const char*, int*));
-  MOCK_METHOD(void*, projectconfig_var_addr, (ReaProject*, int));
-
-  MOCK_METHOD(const char*, get_ini_file, ());
-
-  MOCK_METHOD(int, CountSelectedMediaItems, (ReaProject*));
-  MOCK_METHOD(MediaItem*, GetSelectedMediaItem, (ReaProject*, int));
-  MOCK_METHOD(double, GetMediaItemInfo_Value, (MediaItem*, const char*));
-  MOCK_METHOD(bool, SetMediaItemInfo_Value, (MediaItem*, const char*, double));
-  MOCK_METHOD(double, GetCursorPositionEx, (ReaProject*));
-  MOCK_METHOD(double, GetPlayPositionEx, (ReaProject*));
-  MOCK_METHOD(double, GetHZoomLevel, ());
-  MOCK_METHOD(void, SetEditCurPos2, (ReaProject*, double, bool, bool));
-  MOCK_METHOD(void, Undo_BeginBlock2, (ReaProject*));
-  MOCK_METHOD(void, Undo_EndBlock2, (ReaProject*, const char*, int));
-  MOCK_METHOD(void, Undo_OnStateChangeEx2,
-              (ReaProject*, const char*, int, int));
-  MOCK_METHOD(double, TimeMap_timeToQN_abs, (ReaProject*, double));
-  MOCK_METHOD(double, TimeMap_QNToTime_abs, (ReaProject*, double));
-  MOCK_METHOD(double, TimeMap2_timeToBeats,
-              (ReaProject*, double, int*, int*, double*, int*));
-  MOCK_METHOD(int, NamedCommandLookup, (const char*));
+  REAPER_API_MOCK_FUNCTIONS(REAPER_API_MOCK_DECLARE_METHOD)
 };
