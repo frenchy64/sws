@@ -32,6 +32,7 @@
   X(int, GetGlobalAutomationOverride, ())                                     \
   X(double, GetHZoomLevel, ())                                                \
   X(MediaTrack*, GetMasterTrack, (ReaProject*))                               \
+  X(int, GetMasterTrackVisibility, ())                                        \
   X(MediaItem*, GetMediaItem, (ReaProject*, int))                             \
   X(double, GetMediaItemInfo_Value, (MediaItem*, const char*))                \
   X(MediaItem_Take*, GetMediaItemTake, (MediaItem*, int))                     \
@@ -62,12 +63,14 @@
     (TrackEnvelope*, double, double, int, double, bool, bool*))               \
   X(int, NamedCommandLookup, (const char*))                                   \
   X(int, plugin_register, (const char*, void*))                               \
+  X(bool, ValidatePtr, (void*, const char*))                                  \
   X(void, PreventUIRefresh, (int))                                            \
   X(void*, projectconfig_var_addr, (ReaProject*, int))                        \
   X(int, projectconfig_var_getoffs, (const char*, int*))                      \
   X(void, SetEditCurPos2, (ReaProject*, double, bool, bool))                  \
   X(bool, SetEnvelopePoint,                                                   \
     (TrackEnvelope*, int, double*, double*, int*, double*, bool*, bool*))     \
+  X(int, SetMasterTrackVisibility, (int))                                     \
   X(bool, SetMediaItemInfo_Value, (MediaItem*, const char*, double))          \
   X(int, SetTakeStretchMarker, (MediaItem_Take*, int, double, const double*)) \
   X(bool, SetTempoTimeSigMarker,                                              \
