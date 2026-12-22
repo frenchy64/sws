@@ -9,12 +9,11 @@
 #include <gtest/gtest.h>
 
 #include <cstdio>
-
-#include "ReaperApiMock.h"
-
 #include <cstring>
 #include <map>
 #include <string>
+
+#include "ReaperApiMock.h"
 
 namespace {
 

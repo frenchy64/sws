@@ -54,6 +54,12 @@ BOOL FakeShellExecute(HWND, const char*, const char* url, const char*,
   return TRUE;
 }
 void FakeRefreshToolbar(int) {}
+DWORD FakeTempoGetPrivateProfileString(const char*, const char*,
+                                       const char* def, char* ret, int retsize,
+                                       const char*) {
+  std::snprintf(ret, retsize, "%s", def);
+  return static_cast<DWORD>(std::strlen(ret));
+}
 }
 
 // Fake tempo map on the master track. Points are kept in `points`, with the
@@ -76,6 +82,9 @@ class TempoTest : public testing::Test {
     DestroyWindow = &FakeDestroyWindow;
     ShellExecute = &FakeShellExecute;
     RefreshToolbar = &FakeRefreshToolbar;
+    savedGetPrivateProfileString = GetPrivateProfileString;
+    GetPrivateProfileString = &FakeTempoGetPrivateProfileString;
+    ON_CALL(reaper, get_ini_file()).WillByDefault(Return("unused.ini"));
 
     points = {
 
@@ -217,6 +226,7 @@ class TempoTest : public testing::Test {
     DestroyWindow = nullptr;
     ShellExecute = nullptr;
     RefreshToolbar = nullptr;
+    GetPrivateProfileString = savedGetPrivateProfileString;
     SetEnvelopesLocked(false);
     ReaperApiMock::Uninstall();
   }
@@ -273,6 +283,7 @@ class TempoTest : public testing::Test {
   testing::NiceMock<ReaperApiMock> reaper;
   std::vector<FakePoint> points;
   std::map<std::string, int> configVars;
+  decltype(GetPrivateProfileString) savedGetPrivateProfileString = nullptr;
   std::vector<double> editCursorSets;
   double cursor = 0;
   double playPosition = 0;

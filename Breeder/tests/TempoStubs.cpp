@@ -9,13 +9,16 @@
 #include "stdafx.h"
 // clang-format on
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "Breeder/BR_ContinuousActions.h"
 #include "Breeder/BR_MidiUtil.h"
 #include "Breeder/BR_MouseUtil.h"
-#include "Breeder/BR_TempoDlg.h"
 #include "Breeder/BR_Util.h"
 #include "WDL/localize/localize.h"
 #include "sws_util.h"
@@ -26,8 +29,6 @@ std::vector<BR_ContinuousAction*> g_continuousActions;
 std::vector<double> g_stretchMarkers;
 bool g_isPlaying = false;
 double g_mouseTime = -1;
-bool g_tempoShapeSplit = false;
-double g_tempoShapeSplitRatio = 0.5;
 
 }  // namespace
 
@@ -37,16 +38,10 @@ void ResetTempoStubs() {
   g_stretchMarkers.clear();
   g_isPlaying = false;
   g_mouseTime = -1;
-  g_tempoShapeSplit = false;
-  g_tempoShapeSplitRatio = 0.5;
 }
 
 void SetIsPlaying(bool playing) { g_isPlaying = playing; }
 void SetMouseTime(double time) { g_mouseTime = time; }
-void SetTempoShapeOptions(bool split, double splitRatio) {
-  g_tempoShapeSplit = split;
-  g_tempoShapeSplitRatio = splitRatio;
-}
 
 std::vector<int> RegisteredContinuousActionIds() {
   std::vector<int> ids;
@@ -111,11 +106,6 @@ int IsSwsAction(const char*) { return 0; }
 
 HCURSOR GetSwsMouseCursor(BR_MouseCursor) { return nullptr; }
 
-bool GetTempoShapeOptions(double* splitRatio) {
-  if (splitRatio) *splitRatio = g_tempoShapeSplitRatio;
-  return g_tempoShapeSplit;
-}
-
 bool InsertStretchMarkerInAllItems(double position, bool, double, bool) {
   g_stretchMarkers.push_back(position);
   return true;
@@ -132,10 +122,32 @@ bool IsPlaying(ReaProject*) { return g_isPlaying; }
 
 double PositionAtMouseCursor(bool, bool, int*, bool*) { return g_mouseTime; }
 
-WDL_DLGRET ConvertMarkersToTempoProc(HWND, UINT, WPARAM, LPARAM) { return 0; }
+// Mirrors BR_Util.cpp
+double AltAtof(char* str) {
+  std::replace(str, str + std::strlen(str), ',', '.');
+  return std::atof(str);
+}
 
-WDL_DLGRET SelectAdjustTempoProc(HWND, UINT, WPARAM, LPARAM) { return 0; }
+// Mirrors BR_Util.cpp
+bool IsFraction(char* str, double& convertedFraction) {
+  int size = static_cast<int>(std::strlen(str));
+  std::replace(str, str + size, ',', '.');
+  char* buf = std::strstr(str, "/");
 
-WDL_DLGRET RandomizeTempoProc(HWND, UINT, WPARAM, LPARAM) { return 0; }
+  if (!buf) {
+    convertedFraction = std::atof(str);
+    std::snprintf(str, size + 1, "%g", convertedFraction);
+    return false;
+  }
+  int num = std::atoi(str);
+  int den = std::atoi(buf + 1);
+  std::snprintf(str, size + 1, "%d/%d", num, den);
+  convertedFraction = den != 0 ? static_cast<double>(num) / den : 0;
+  return true;
+}
 
-WDL_DLGRET TempoShapeOptionsProc(HWND, UINT, WPARAM, LPARAM) { return 0; }
+MTRand g_MTRand;
+
+std::vector<double> GetProjectMarkers(bool, double) { return {}; }
+
+int IsSetAutoStretchMarkersOn(COMMAND_T*) { return 0; }

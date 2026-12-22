@@ -8,11 +8,13 @@ include(GoogleTest)
 add_library(sws_breeder_tests OBJECT
   BR_EnvelopeUtil_test.cpp
   BR_Tempo_test.cpp
+  BR_TempoDlg_test.cpp
   BR_Update_test.cpp
   SwsStubs.cpp
   TempoStubs.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_EnvelopeUtil.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_Tempo.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../BR_TempoDlg.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_Update.cpp
 )
 target_link_libraries(sws_breeder_tests PUBLIC sws_reaper_mock GTest::gmock WDL::WDL JNetLib::JNetLib)

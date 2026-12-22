@@ -7,11 +7,16 @@
 #include "stdafx.h"
 // clang-format on
 
-#include "SnM/SnM_ChunkParserPatcher.h"
 #include "SharedStubs.h"
+
+#include "SnM/SnM_ChunkParserPatcher.h"
 #include "WDL/localize/localize.h"
 
 int g_disable_chunk_guid_filtering = 0;
+
+void SaveWindowPos(HWND, const char*) {}
+
+void RestoreWindowPos(HWND, const char*, bool) {}
 
 WDL_DLGRET SNM_HookThemeColorsMessage(HWND, UINT, WPARAM, LPARAM, bool) {
   return 0;

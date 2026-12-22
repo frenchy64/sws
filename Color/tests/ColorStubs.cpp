@@ -14,10 +14,6 @@ int SWSRegisterCmds(COMMAND_T*, const char*, bool) { return 0; }
 
 int SWSGetCommandID(void (*)(COMMAND_T*), INT_PTR, const char**) { return 0; }
 
-void SaveWindowPos(HWND, const char*) {}
-
-void RestoreWindowPos(HWND, const char*, bool) {}
-
 int NumSelTracks() { return 0; }
 
 int GetFolderDepth(MediaTrack*, int*, MediaTrack**) { return 0; }

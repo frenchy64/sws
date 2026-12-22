@@ -74,10 +74,12 @@ int GetTakeEnvHeight(MediaItem_Take*, int*) { return 0; }
 
 int GetTrackEnvHeight(TrackEnvelope*, int*, bool, MediaTrack*) { return 0; }
 
-TrackEnvelope* SWS_GetTakeEnvelopeByName(MediaItem_Take* take, const char* envname) {
+TrackEnvelope* SWS_GetTakeEnvelopeByName(MediaItem_Take* take,
+                                         const char* envname) {
   return GetTakeEnvelopeByName(take, envname);
 }
 
-TrackEnvelope* SWS_GetTrackEnvelopeByName(MediaTrack* track, const char* envname) {
+TrackEnvelope* SWS_GetTrackEnvelopeByName(MediaTrack* track,
+                                          const char* envname) {
   return GetTrackEnvelopeByName(track, envname);
 }

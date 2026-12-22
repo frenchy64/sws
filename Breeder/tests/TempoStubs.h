@@ -10,7 +10,6 @@ void SetIsPlaying(bool playing);
 // Time returned by PositionAtMouseCursor(), negative when there is no mouse
 // position
 void SetMouseTime(double time);
-void SetTempoShapeOptions(bool split, double splitRatio);
 
 // ctor-supplied COMMAND_T::user values, in registration order
 std::vector<int> RegisteredContinuousActionIds();

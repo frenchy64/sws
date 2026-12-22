@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Formats in place the .cpp and .h files of the unit test directories, using
-# clang-format with the Google style. Vendored code is not included.
+# clang-format with the style from the repository's .clang-format file.
+# Vendored code is not included.
 #
 #   ./format-tests.sh                     format test sources
 #   ./format-tests.sh --dry-run --Werror  check only, fail if any file changes
@@ -27,4 +28,4 @@ while IFS= read -r -d '' file; do
   files+=("$file")
 done < <(find "${test_dirs[@]}" -type f \( -name '*.cpp' -o -name '*.h' \) -print0)
 
-clang-format --style=Google -i "$@" "${files[@]}"
+clang-format -i "$@" "${files[@]}"
