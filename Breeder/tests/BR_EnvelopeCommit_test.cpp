@@ -14,7 +14,6 @@
 
 using testing::_;
 using testing::DoubleEq;
-using testing::Invoke;
 using testing::InSequence;
 using testing::Mock;
 using testing::NiceMock;
@@ -60,11 +59,11 @@ protected:
 		configVars["pooledenvs"]      = 0;
 		readChunk = ReadChunk();
 	
-		ON_CALL(reaper, CountEnvelopePoints(_)).WillByDefault(Invoke([this](TrackEnvelope*) {
+		ON_CALL(reaper, CountEnvelopePoints(_)).WillByDefault([this](TrackEnvelope*) {
 			return static_cast<int>(points.size());
-		}));
+		});
 
-		ON_CALL(reaper, GetEnvelopePoint(_, _, _, _, _, _, _)).WillByDefault(Invoke(
+		ON_CALL(reaper, GetEnvelopePoint(_, _, _, _, _, _, _)).WillByDefault(
 			[this](TrackEnvelope*, int idx, double* time, double* value, int* shape, double* bezier, bool* selected) {
 				if (idx < 0 || idx >= static_cast<int>(points.size()))
 					return false;
@@ -75,9 +74,9 @@ protected:
 				if (bezier)   *bezier   = p.bezier;
 				if (selected) *selected = p.selected;
 				return true;
-			}));
+			});
 
-		ON_CALL(reaper, SetEnvelopePoint(_, _, _, _, _, _, _, _)).WillByDefault(Invoke(
+		ON_CALL(reaper, SetEnvelopePoint(_, _, _, _, _, _, _, _)).WillByDefault(
 			[this](TrackEnvelope*, int idx, double* time, double* value, int* shape, double* bezier, bool* selected, bool*) {
 				if (idx < 0 || idx >= static_cast<int>(points.size()))
 					return false;
@@ -89,30 +88,30 @@ protected:
 				if (bezier)   p.bezier   = *bezier;
 				if (selected) p.selected = *selected;
 				return true;
-			}));
+			});
 
-		ON_CALL(reaper, InsertEnvelopePoint(_, _, _, _, _, _, _)).WillByDefault(Invoke(
+		ON_CALL(reaper, InsertEnvelopePoint(_, _, _, _, _, _, _)).WillByDefault(
 			[this](TrackEnvelope*, double time, double value, int shape, double bezier, bool selected, bool*) {
 				points.push_back({time, value, shape, bezier, selected});
 				return true;
-			}));
+			});
 
-		ON_CALL(reaper, DeleteEnvelopePointRange(_, _, _)).WillByDefault(Invoke(
+		ON_CALL(reaper, DeleteEnvelopePointRange(_, _, _)).WillByDefault(
 			[this](TrackEnvelope*, double start, double end) {
 				points.erase(std::remove_if(points.begin(), points.end(), [&](const FakePoint& p) {
 					return p.time >= start && p.time <= end;
 				}), points.end());
 				return true;
-			}));
+			});
 
-		ON_CALL(reaper, Envelope_SortPoints(_)).WillByDefault(Invoke([this](TrackEnvelope*) {
+		ON_CALL(reaper, Envelope_SortPoints(_)).WillByDefault([this](TrackEnvelope*) {
 			std::stable_sort(points.begin(), points.end(), [](const FakePoint& a, const FakePoint& b) {
 				return a.time < b.time;
 			});
 			return true;
-		}));
+		});
 
-		ON_CALL(reaper, GetSetObjectState(_, _)).WillByDefault(Invoke(
+		ON_CALL(reaper, GetSetObjectState(_, _)).WillByDefault(
 			[this](void*, const char* chunk) -> char* {
 				if (chunk && *chunk == '\0')
 				{
@@ -122,16 +121,16 @@ protected:
 					return copy;
 				}
 				return nullptr;
-			}));
+			});
 
-		ON_CALL(reaper, FreeHeapPtr(_)).WillByDefault(Invoke([](void* ptr) { free(ptr); }));
+		ON_CALL(reaper, FreeHeapPtr(_)).WillByDefault([](void* ptr) { free(ptr); });
 
-		ON_CALL(reaper, get_config_var(_, _)).WillByDefault(Invoke(
+		ON_CALL(reaper, get_config_var(_, _)).WillByDefault(
 			[this](const char* name, int* size) -> void* {
 				if (size)
 					*size = sizeof(int);
 				return &configVars[name];
-			}));
+			});
 
 		ReaperApiMock::Install(reaper);
 	}
