@@ -1,0 +1,39 @@
+#pragma once
+
+#include <gmock/gmock.h>
+
+#include "stdafx.h"
+
+// gmock stand-in for the REAPER API functions reached by the code under test.
+// Install() points the REAPER function pointers at this object and Uninstall()
+// clears them again. Use testing::NiceMock to ignore uninteresting calls.
+class ReaperApiMock
+{
+public:
+	static void Install(ReaperApiMock& mock);
+	static void Uninstall();
+
+	MOCK_METHOD(int,           CountTracks,                (ReaProject*));
+	MOCK_METHOD(MediaTrack*,   GetMasterTrack,             (ReaProject*));
+	MOCK_METHOD(MediaTrack*,   CSurf_TrackFromID,          (int, bool));
+	MOCK_METHOD(TrackEnvelope*, GetTrackEnvelopeByName,    (MediaTrack*, const char*));
+	MOCK_METHOD(int,           CountTrackEnvelopes,        (MediaTrack*));
+	MOCK_METHOD(int,           CountMediaItems,            (ReaProject*));
+
+	MOCK_METHOD(int,           CountEnvelopePoints,        (TrackEnvelope*));
+	MOCK_METHOD(bool,          GetEnvelopePoint,           (TrackEnvelope*, int, double*, double*, int*, double*, bool*));
+	MOCK_METHOD(bool,          SetEnvelopePoint,           (TrackEnvelope*, int, double*, double*, int*, double*, bool*, bool*));
+	MOCK_METHOD(bool,          InsertEnvelopePoint,        (TrackEnvelope*, double, double, int, double, bool, bool*));
+	MOCK_METHOD(bool,          DeleteEnvelopePointRange,   (TrackEnvelope*, double, double));
+	MOCK_METHOD(bool,          Envelope_SortPoints,        (TrackEnvelope*));
+	MOCK_METHOD(int,           GetEnvelopeScalingMode,     (TrackEnvelope*));
+	MOCK_METHOD(char*,         GetSetObjectState,          (void*, const char*));
+	MOCK_METHOD(void,          FreeHeapPtr,                (void*));
+
+	MOCK_METHOD(void,          PreventUIRefresh,           (int));
+	MOCK_METHOD(void,          UpdateArrange,              ());
+
+	MOCK_METHOD(void*,         get_config_var,             (const char*, int*));
+	MOCK_METHOD(int,           projectconfig_var_getoffs,  (const char*, int*));
+	MOCK_METHOD(void*,         projectconfig_var_addr,     (ReaProject*, int));
+};

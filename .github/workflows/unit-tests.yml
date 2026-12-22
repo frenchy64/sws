@@ -1,0 +1,36 @@
+name: Unit tests
+
+on:
+  push:
+    - main
+  pull_request:
+    - main
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake pkg-config php-cli libgtk-3-dev
+
+      - name: Build and run unit tests
+        run: ./run-tests.sh
+
+      - name: Upload CTest log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctest-log
+          path: build-tests/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore

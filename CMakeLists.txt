@@ -4,6 +4,11 @@ project(sws LANGUAGES C CXX)
 option(BUILD_SWS_PYTHON  "Generate sws_python(32|64).py (requires Perl)" ON)
 option(USE_SYSTEM_TAGLIB "Link against the system-provided TagLib"       OFF)
 option(SWS_NOGDK "Disable features using GDK for headless mode on Linux" OFF)
+option(SWS_BUILD_TESTS "Build the unit tests (GoogleTest is fetched if not installed)" OFF)
+
+if(SWS_BUILD_TESTS)
+  enable_testing()
+endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 

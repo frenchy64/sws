@@ -18,3 +18,7 @@ PRIVATE
   BR_Update.cpp
   BR_Util.cpp
 )
+
+if(SWS_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()
