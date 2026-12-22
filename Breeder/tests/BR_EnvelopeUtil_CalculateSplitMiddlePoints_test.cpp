@@ -3,10 +3,10 @@
 #include "stdafx.h"
 // clang-format on
 
-#include "Breeder/BR_EnvelopeUtil.h"
-
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include "Breeder/BR_EnvelopeUtil.h"
 
 namespace {
 

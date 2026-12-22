@@ -3,8 +3,6 @@
 #include "stdafx.h"
 // clang-format on
 
-#include "Breeder/BR_EnvelopeUtil.h"
-
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -13,6 +11,7 @@
 #include <string>
 
 #include "BR_TempoMarkerTest.h"
+#include "Breeder/BR_EnvelopeUtil.h"
 
 namespace {
 
