@@ -13,6 +13,10 @@
 
 int g_disable_chunk_guid_filtering = 0;
 
+WDL_DLGRET SNM_HookThemeColorsMessage(HWND, UINT, WPARAM, LPARAM, bool) {
+  return 0;
+}
+
 namespace {
 int g_modelessDialogs = 0;
 int g_modalDialogs = 0;

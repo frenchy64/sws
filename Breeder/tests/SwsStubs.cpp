@@ -62,10 +62,6 @@ void CenterArrange(double) {}
 
 void MoveArrangeToTarget(double, double) {}
 
-WDL_DLGRET SNM_HookThemeColorsMessage(HWND, UINT, WPARAM, LPARAM, bool) {
-  return 0;
-}
-
 void CenterDialog(HWND, HWND, HWND) {}
 
 void GetSetArrangeView(ReaProject*, bool, double*, double*) {}

@@ -27,7 +27,3 @@ HMENU FindMenuItem(HMENU, int, int*) { return nullptr; }
 void AddToMenuOrdered(HMENU, const char*, int, int, bool, UINT) {}
 
 void AddSubMenu(HMENU, HMENU, const char*, int, UINT) {}
-
-WDL_DLGRET SNM_HookThemeColorsMessage(HWND, UINT, WPARAM, LPARAM, bool) {
-  return 0;
-}
