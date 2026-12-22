@@ -52,7 +52,7 @@ endforeach()
 
 add_executable(sws_unit_tests ${sws_unit_test_objects})
 
-target_link_libraries(sws_unit_tests PRIVATE ${SWS_UNIT_TEST_OBJECTS} sws_reaper_mock GTest::gmock_main WDL::WDL)
+target_link_libraries(sws_unit_tests PRIVATE ${SWS_UNIT_TEST_OBJECTS} sws_reaper_mock GTest::gmock_main WDL::WDL JNetLib::JNetLib)
 if(TARGET SWELL::swell)
   target_link_libraries(sws_unit_tests PRIVATE SWELL::swell)
 endif()
