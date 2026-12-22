@@ -229,9 +229,8 @@ class TempoTest : public testing::Test {
       return TimeToQN(time);
     });
     ON_CALL(reaper, TimeMap_timeToQN_abs(_, _))
-        .WillByDefault([this](ReaProject*, double time) {
-          return TimeToQN(time);
-        });
+        .WillByDefault(
+            [this](ReaProject*, double time) { return TimeToQN(time); });
     ON_CALL(reaper, TimeMap_QNToTime(_)).WillByDefault([this](double qn) {
       return QNToTime(qn);
     });
@@ -544,8 +543,10 @@ class TempoAtGridTest : public TempoTest {
     ON_CALL(reaper, GetMediaItem(_, 0)).WillByDefault(Return(item));
     ON_CALL(reaper, CountTakes(item)).WillByDefault(Return(1));
     ON_CALL(reaper, GetMediaItemTake(item, 0)).WillByDefault(Return(take));
-    ON_CALL(reaper, GetMediaItemTake_Source(take)).WillByDefault(Return(&source));
-    ON_CALL(reaper, GetMediaItemTakeInfo_Value(take, _)).WillByDefault(Return(1.0));
+    ON_CALL(reaper, GetMediaItemTake_Source(take))
+        .WillByDefault(Return(&source));
+    ON_CALL(reaper, GetMediaItemTakeInfo_Value(take, _))
+        .WillByDefault(Return(1.0));
     ON_CALL(reaper, GetMediaItemInfo_Value(item, _))
         .WillByDefault([](MediaItem*, const char* name) {
           return std::strcmp(name, "D_LENGTH") == 0 ? 10.0 : 0.0;
