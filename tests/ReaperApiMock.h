@@ -13,12 +13,34 @@ class ReaperApiMock {
   static void Uninstall();
 
   MOCK_METHOD(int, CountTracks, (ReaProject*));
+  MOCK_METHOD(MediaTrack*, GetTrack, (ReaProject*, int));
   MOCK_METHOD(MediaTrack*, GetMasterTrack, (ReaProject*));
   MOCK_METHOD(MediaTrack*, CSurf_TrackFromID, (int, bool));
+  MOCK_METHOD(int, CSurf_TrackToID, (MediaTrack*, bool));
+  MOCK_METHOD(TrackEnvelope*, GetTrackEnvelope, (MediaTrack*, int));
   MOCK_METHOD(TrackEnvelope*, GetTrackEnvelopeByName,
               (MediaTrack*, const char*));
   MOCK_METHOD(int, CountTrackEnvelopes, (MediaTrack*));
+  MOCK_METHOD(double, GetMediaTrackInfo_Value, (MediaTrack*, const char*));
+  MOCK_METHOD(int, GetTrackNumSends, (MediaTrack*, int));
+  MOCK_METHOD(void*, GetSetTrackSendInfo,
+              (MediaTrack*, int, int, const char*, void*));
+  MOCK_METHOD(double, GetTrackSendInfo_Value,
+              (MediaTrack*, int, int, const char*));
+  MOCK_METHOD(int, GetGlobalAutomationOverride, ());
+
+  MOCK_METHOD(double, GetEnvelopeInfo_Value, (TrackEnvelope*, const char*));
+  MOCK_METHOD(bool, GetEnvelopeName, (TrackEnvelope*, char*, int));
+  MOCK_METHOD(bool, GetSetEnvelopeState, (TrackEnvelope*, char*, int));
+
   MOCK_METHOD(int, CountMediaItems, (ReaProject*));
+  MOCK_METHOD(MediaItem*, GetMediaItem, (ReaProject*, int));
+  MOCK_METHOD(int, CountTakes, (MediaItem*));
+  MOCK_METHOD(MediaItem_Take*, GetTake, (MediaItem*, int));
+  MOCK_METHOD(int, CountTakeEnvelopes, (MediaItem_Take*));
+  MOCK_METHOD(TrackEnvelope*, GetTakeEnvelope, (MediaItem_Take*, int));
+  MOCK_METHOD(TrackEnvelope*, GetTakeEnvelopeByName,
+              (MediaItem_Take*, const char*));
   MOCK_METHOD(int, CountTempoTimeSigMarkers, (ReaProject*));
   MOCK_METHOD(bool, GetTempoTimeSigMarker,
               (ReaProject*, int, double*, int*, double*, double*, int*, int*,

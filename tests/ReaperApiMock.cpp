@@ -126,6 +126,79 @@ void* Trampoline_projectconfig_var_addr(ReaProject* proj, int idx) {
 
 const char* Trampoline_get_ini_file() { return Installed().get_ini_file(); }
 
+MediaTrack* Trampoline_GetTrack(ReaProject* proj, int idx) {
+  return Installed().GetTrack(proj, idx);
+}
+
+int Trampoline_CSurf_TrackToID(MediaTrack* track, bool mcpView) {
+  return Installed().CSurf_TrackToID(track, mcpView);
+}
+
+TrackEnvelope* Trampoline_GetTrackEnvelope(MediaTrack* track, int idx) {
+  return Installed().GetTrackEnvelope(track, idx);
+}
+
+double Trampoline_GetMediaTrackInfo_Value(MediaTrack* track,
+                                          const char* parm) {
+  return Installed().GetMediaTrackInfo_Value(track, parm);
+}
+
+int Trampoline_GetTrackNumSends(MediaTrack* track, int category) {
+  return Installed().GetTrackNumSends(track, category);
+}
+
+void* Trampoline_GetSetTrackSendInfo(MediaTrack* track, int category, int idx,
+                                     const char* parm, void* value) {
+  return Installed().GetSetTrackSendInfo(track, category, idx, parm, value);
+}
+
+double Trampoline_GetTrackSendInfo_Value(MediaTrack* track, int category,
+                                         int idx, const char* parm) {
+  return Installed().GetTrackSendInfo_Value(track, category, idx, parm);
+}
+
+int Trampoline_GetGlobalAutomationOverride() {
+  return Installed().GetGlobalAutomationOverride();
+}
+
+double Trampoline_GetEnvelopeInfo_Value(TrackEnvelope* env,
+                                        const char* parm) {
+  return Installed().GetEnvelopeInfo_Value(env, parm);
+}
+
+bool Trampoline_GetEnvelopeName(TrackEnvelope* env, char* buf, int size) {
+  return Installed().GetEnvelopeName(env, buf, size);
+}
+
+bool Trampoline_GetSetEnvelopeState(TrackEnvelope* env, char* str, int size) {
+  return Installed().GetSetEnvelopeState(env, str, size);
+}
+
+MediaItem* Trampoline_GetMediaItem(ReaProject* proj, int idx) {
+  return Installed().GetMediaItem(proj, idx);
+}
+
+int Trampoline_CountTakes(MediaItem* item) {
+  return Installed().CountTakes(item);
+}
+
+MediaItem_Take* Trampoline_GetTake(MediaItem* item, int idx) {
+  return Installed().GetTake(item, idx);
+}
+
+int Trampoline_CountTakeEnvelopes(MediaItem_Take* take) {
+  return Installed().CountTakeEnvelopes(take);
+}
+
+TrackEnvelope* Trampoline_GetTakeEnvelope(MediaItem_Take* take, int idx) {
+  return Installed().GetTakeEnvelope(take, idx);
+}
+
+TrackEnvelope* Trampoline_GetTakeEnvelopeByName(MediaItem_Take* take,
+                                                const char* name) {
+  return Installed().GetTakeEnvelopeByName(take, name);
+}
+
 }  // namespace
 
 void ReaperApiMock::Install(ReaperApiMock& mock) {
@@ -161,6 +234,23 @@ void ReaperApiMock::Install(ReaperApiMock& mock) {
   ::projectconfig_var_getoffs = &Trampoline_projectconfig_var_getoffs;
   ::projectconfig_var_addr = &Trampoline_projectconfig_var_addr;
   ::get_ini_file = &Trampoline_get_ini_file;
+  ::GetTrack = &Trampoline_GetTrack;
+  ::CSurf_TrackToID = &Trampoline_CSurf_TrackToID;
+  ::GetTrackEnvelope = &Trampoline_GetTrackEnvelope;
+  ::GetMediaTrackInfo_Value = &Trampoline_GetMediaTrackInfo_Value;
+  ::GetTrackNumSends = &Trampoline_GetTrackNumSends;
+  ::GetSetTrackSendInfo = &Trampoline_GetSetTrackSendInfo;
+  ::GetTrackSendInfo_Value = &Trampoline_GetTrackSendInfo_Value;
+  ::GetGlobalAutomationOverride = &Trampoline_GetGlobalAutomationOverride;
+  ::GetEnvelopeInfo_Value = &Trampoline_GetEnvelopeInfo_Value;
+  ::GetEnvelopeName = &Trampoline_GetEnvelopeName;
+  ::GetSetEnvelopeState = &Trampoline_GetSetEnvelopeState;
+  ::GetMediaItem = &Trampoline_GetMediaItem;
+  ::CountTakes = &Trampoline_CountTakes;
+  ::GetTake = &Trampoline_GetTake;
+  ::CountTakeEnvelopes = &Trampoline_CountTakeEnvelopes;
+  ::GetTakeEnvelope = &Trampoline_GetTakeEnvelope;
+  ::GetTakeEnvelopeByName = &Trampoline_GetTakeEnvelopeByName;
 }
 
 void ReaperApiMock::Uninstall() {
@@ -194,4 +284,21 @@ void ReaperApiMock::Uninstall() {
   ::projectconfig_var_getoffs = nullptr;
   ::projectconfig_var_addr = nullptr;
   ::get_ini_file = nullptr;
+  ::GetTrack = nullptr;
+  ::CSurf_TrackToID = nullptr;
+  ::GetTrackEnvelope = nullptr;
+  ::GetMediaTrackInfo_Value = nullptr;
+  ::GetTrackNumSends = nullptr;
+  ::GetSetTrackSendInfo = nullptr;
+  ::GetTrackSendInfo_Value = nullptr;
+  ::GetGlobalAutomationOverride = nullptr;
+  ::GetEnvelopeInfo_Value = nullptr;
+  ::GetEnvelopeName = nullptr;
+  ::GetSetEnvelopeState = nullptr;
+  ::GetMediaItem = nullptr;
+  ::CountTakes = nullptr;
+  ::GetTake = nullptr;
+  ::CountTakeEnvelopes = nullptr;
+  ::GetTakeEnvelope = nullptr;
+  ::GetTakeEnvelopeByName = nullptr;
 }
