@@ -52,6 +52,11 @@ double Trampoline_TimeMap_timeToQN(double tpos) {
   return Installed().TimeMap_timeToQN(tpos);
 }
 
+void Trampoline_GetProjectTimeSignature2(ReaProject* proj, double* bpm,
+                                         double* bpi) {
+  Installed().GetProjectTimeSignature2(proj, bpm, bpi);
+}
+
 int Trampoline_CountEnvelopePoints(TrackEnvelope* env) {
   return Installed().CountEnvelopePoints(env);
 }
@@ -128,6 +133,7 @@ void ReaperApiMock::Install(ReaperApiMock& mock) {
   ::GetTempoTimeSigMarker = &Trampoline_GetTempoTimeSigMarker;
   ::TimeMap_GetTimeSigAtTime = &Trampoline_TimeMap_GetTimeSigAtTime;
   ::TimeMap_timeToQN = &Trampoline_TimeMap_timeToQN;
+  ::GetProjectTimeSignature2 = &Trampoline_GetProjectTimeSignature2;
   ::CountEnvelopePoints = &Trampoline_CountEnvelopePoints;
   ::GetEnvelopePoint = &Trampoline_GetEnvelopePoint;
   ::SetEnvelopePoint = &Trampoline_SetEnvelopePoint;
@@ -158,6 +164,7 @@ void ReaperApiMock::Uninstall() {
   ::GetTempoTimeSigMarker = nullptr;
   ::TimeMap_GetTimeSigAtTime = nullptr;
   ::TimeMap_timeToQN = nullptr;
+  ::GetProjectTimeSignature2 = nullptr;
   ::CountEnvelopePoints = nullptr;
   ::GetEnvelopePoint = nullptr;
   ::SetEnvelopePoint = nullptr;

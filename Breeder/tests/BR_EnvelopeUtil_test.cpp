@@ -47,9 +47,6 @@ class TempoMarkerTest : public testing::Test {
 };
 
 using FindPreviousTempoMarkerTest = TempoMarkerTest;
-using FindNextTempoMarkerTest = TempoMarkerTest;
-using FindClosestTempoMarkerTest = TempoMarkerTest;
-using FindTempoMarkerTest = TempoMarkerTest;
 
 TEST_F(FindPreviousTempoMarkerTest, ReturnsLastMarkerBeforePosition) {
   timePositions = {0.0, 4.0, 8.0};
@@ -63,6 +60,8 @@ TEST_F(FindPreviousTempoMarkerTest, ReturnsNegativeOneWhenNoMarkerIsBefore) {
   EXPECT_EQ(-1, FindPreviousTempoMarker(1.0));
 }
 
+using FindNextTempoMarkerTest = TempoMarkerTest;
+
 TEST_F(FindNextTempoMarkerTest, ReturnsFirstMarkerAfterPosition) {
   timePositions = {0.0, 4.0, 8.0};
 
@@ -74,6 +73,8 @@ TEST_F(FindNextTempoMarkerTest, ReturnsNegativeOneWhenNoMarkerIsAfter) {
 
   EXPECT_EQ(-1, FindNextTempoMarker(5.0));
 }
+
+using FindClosestTempoMarkerTest = TempoMarkerTest;
 
 TEST_F(FindClosestTempoMarkerTest, ReturnsPreviousMarkerWhenCloser) {
   timePositions = {0.0, 4.0, 8.0};
@@ -98,6 +99,8 @@ TEST_F(FindClosestTempoMarkerTest, ReturnsLastMarkerWhenAfterAll) {
 
   EXPECT_EQ(2, FindClosestTempoMarker(10.0));
 }
+
+using FindTempoMarkerTest = TempoMarkerTest;
 
 TEST_F(FindTempoMarkerTest, ReturnsMarkerWithinRange) {
   timePositions = {0.0, 4.0, 8.0};
@@ -126,9 +129,8 @@ using AverageProjTempoTest = TempoMarkerTest;
 
 TEST_F(AverageProjTempoTest, UsesTempoAtStartWhenNoMarkers) {
   EXPECT_CALL(reaper, TimeMap_GetTimeSigAtTime(_, 0.0, _, _, _))
-      .WillOnce([](ReaProject*, double, int*, int*, double* bpm) {
-        *bpm = 90.0;
-      });
+      .WillOnce(
+          [](ReaProject*, double, int*, int*, double* bpm) { *bpm = 90.0; });
 
   EXPECT_DOUBLE_EQ(90.0, AverageProjTempo());
 }
@@ -147,6 +149,75 @@ TEST_F(AverageProjTempoTest, FallsBackToLastMarkerTempoWhenLengthIsZero) {
   bpms = {140.0};
 
   EXPECT_DOUBLE_EQ(140.0, AverageProjTempo());
+}
+
+using GetProjectSettingsTempoTest = TempoMarkerTest;
+
+TEST_F(GetProjectSettingsTempoTest,
+       ReturnsBpmScaledToWholeNoteAndWritesSignature) {
+  EXPECT_CALL(reaper, TimeMap_GetTimeSigAtTime(_, -1.0, _, _, _))
+      .WillOnce([](ReaProject*, double, int* num, int* denom, double*) {
+        *num = 3;
+        *denom = 4;
+      });
+  EXPECT_CALL(reaper, GetProjectTimeSignature2(_, _, _))
+      .WillOnce([](ReaProject*, double* bpm, double*) { *bpm = 120.0; });
+
+  int num = 0;
+  int den = 0;
+  EXPECT_DOUBLE_EQ(120.0, GetProjectSettingsTempo(&num, &den));
+  EXPECT_EQ(3, num);
+  EXPECT_EQ(4, den);
+}
+
+TEST_F(GetProjectSettingsTempoTest, DenominatorEightHalvesWholeNoteTempo) {
+  EXPECT_CALL(reaper, TimeMap_GetTimeSigAtTime(_, -1.0, _, _, _))
+      .WillOnce([](ReaProject*, double, int* num, int* denom, double*) {
+        *num = 6;
+        *denom = 8;
+      });
+  EXPECT_CALL(reaper, GetProjectTimeSignature2(_, _, _))
+      .WillOnce([](ReaProject*, double* bpm, double*) { *bpm = 120.0; });
+
+  int num = 0;
+  EXPECT_DOUBLE_EQ(60.0, GetProjectSettingsTempo(&num, nullptr));
+  EXPECT_EQ(6, num);
+}
+
+TEST_F(GetProjectSettingsTempoTest, AcceptsNullOutputPointers) {
+  EXPECT_CALL(reaper, TimeMap_GetTimeSigAtTime(_, -1.0, _, _, _))
+      .WillOnce(
+          [](ReaProject*, double, int*, int* denom, double*) { *denom = 4; });
+  EXPECT_CALL(reaper, GetProjectTimeSignature2(_, _, _))
+      .WillOnce([](ReaProject*, double* bpm, double*) { *bpm = 90.0; });
+
+  EXPECT_DOUBLE_EQ(90.0, GetProjectSettingsTempo(nullptr, nullptr));
+}
+
+TEST(CalculateTempoAtPositionTest, ReturnsStartBpmAtStartTime) {
+  EXPECT_DOUBLE_EQ(100.0,
+                   CalculateTempoAtPosition(100.0, 200.0, 0.0, 10.0, 0.0));
+}
+
+TEST(CalculateTempoAtPositionTest, ReturnsEndBpmAtEndTime) {
+  EXPECT_DOUBLE_EQ(200.0,
+                   CalculateTempoAtPosition(100.0, 200.0, 0.0, 10.0, 10.0));
+}
+
+TEST(CalculateTempoAtPositionTest, InterpolatesLinearlyBetweenPoints) {
+  EXPECT_DOUBLE_EQ(150.0,
+                   CalculateTempoAtPosition(100.0, 200.0, 0.0, 10.0, 5.0));
+  EXPECT_DOUBLE_EQ(175.0,
+                   CalculateTempoAtPosition(200.0, 100.0, 0.0, 4.0, 1.0));
+}
+
+TEST(CalculateTempoAtPositionTest, HandlesNonZeroStartTime) {
+  EXPECT_DOUBLE_EQ(75.0, CalculateTempoAtPosition(60.0, 120.0, 2.0, 6.0, 3.0));
+}
+
+TEST(CalculateTempoAtPositionTest, ExtrapolatesBeyondEndTime) {
+  EXPECT_DOUBLE_EQ(300.0,
+                   CalculateTempoAtPosition(100.0, 200.0, 0.0, 10.0, 20.0));
 }
 
 }  // namespace

@@ -26,6 +26,7 @@ class ReaperApiMock {
   MOCK_METHOD(void, TimeMap_GetTimeSigAtTime,
               (ReaProject*, double, int*, int*, double*));
   MOCK_METHOD(double, TimeMap_timeToQN, (double));
+  MOCK_METHOD(void, GetProjectTimeSignature2, (ReaProject*, double*, double*));
 
   MOCK_METHOD(int, CountEnvelopePoints, (TrackEnvelope*));
   MOCK_METHOD(bool, GetEnvelopePoint,
