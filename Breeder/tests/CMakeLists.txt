@@ -6,10 +6,12 @@
 include(GoogleTest)
 
 add_library(sws_breeder_tests OBJECT
+  BR_ContinuousActions_test.cpp
   BR_EnvelopeUtil_test.cpp
   BR_Tempo_test.cpp
   BR_TempoDlg_test.cpp
   BR_Update_test.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../BR_ContinuousActions.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_EnvelopeUtil.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_Tempo.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_TempoDlg.cpp
