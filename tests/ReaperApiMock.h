@@ -75,4 +75,22 @@ class ReaperApiMock {
   MOCK_METHOD(void*, projectconfig_var_addr, (ReaProject*, int));
 
   MOCK_METHOD(const char*, get_ini_file, ());
+
+  MOCK_METHOD(int, CountSelectedMediaItems, (ReaProject*));
+  MOCK_METHOD(MediaItem*, GetSelectedMediaItem, (ReaProject*, int));
+  MOCK_METHOD(double, GetMediaItemInfo_Value, (MediaItem*, const char*));
+  MOCK_METHOD(bool, SetMediaItemInfo_Value, (MediaItem*, const char*, double));
+  MOCK_METHOD(double, GetCursorPositionEx, (ReaProject*));
+  MOCK_METHOD(double, GetPlayPositionEx, (ReaProject*));
+  MOCK_METHOD(double, GetHZoomLevel, ());
+  MOCK_METHOD(void, SetEditCurPos2, (ReaProject*, double, bool, bool));
+  MOCK_METHOD(void, Undo_BeginBlock2, (ReaProject*));
+  MOCK_METHOD(void, Undo_EndBlock2, (ReaProject*, const char*, int));
+  MOCK_METHOD(void, Undo_OnStateChangeEx2,
+              (ReaProject*, const char*, int, int));
+  MOCK_METHOD(double, TimeMap_timeToQN_abs, (ReaProject*, double));
+  MOCK_METHOD(double, TimeMap_QNToTime_abs, (ReaProject*, double));
+  MOCK_METHOD(double, TimeMap2_timeToBeats,
+              (ReaProject*, double, int*, int*, double*, int*));
+  MOCK_METHOD(int, NamedCommandLookup, (const char*));
 };

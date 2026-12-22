@@ -10,12 +10,6 @@
 #include "WDL/localize/localize.h"
 #include "sws_util.h"
 
-HWND g_hwndParent = nullptr;
-
-HWND __localizeDialog(HINSTANCE, const char*, HWND, DLGPROC, LPARAM, int) {
-  return nullptr;
-}
-
 int SWSRegisterCmds(COMMAND_T*, const char*, bool) { return 0; }
 
 int SWSGetCommandID(void (*)(COMMAND_T*), INT_PTR, const char**) { return 0; }

@@ -8,8 +8,34 @@
 // clang-format on
 
 #include "SnM/SnM_ChunkParserPatcher.h"
+#include "SharedStubs.h"
 #include "WDL/localize/localize.h"
 
 int g_disable_chunk_guid_filtering = 0;
+
+namespace {
+int g_modelessDialogs = 0;
+int g_modalDialogs = 0;
+}  // namespace
+
+void ResetLocalizedDialogs() {
+  g_modelessDialogs = 0;
+  g_modalDialogs = 0;
+}
+
+int LocalizedDialogCount(int mode) {
+  return mode == 1 ? g_modalDialogs : g_modelessDialogs;
+}
+
+HWND g_hwndParent = nullptr;
+
+HWND __localizeDialog(HINSTANCE, const char*, HWND, DLGPROC, LPARAM, int mode) {
+  if (mode == 1) {
+    ++g_modalDialogs;
+    return nullptr;
+  }
+  ++g_modelessDialogs;
+  return reinterpret_cast<HWND>(static_cast<intptr_t>(g_modelessDialogs));
+}
 
 const char* __localizeFunc(const char* str, const char*, int) { return str; }

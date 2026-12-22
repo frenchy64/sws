@@ -199,6 +199,70 @@ TrackEnvelope* Trampoline_GetTakeEnvelopeByName(MediaItem_Take* take,
   return Installed().GetTakeEnvelopeByName(take, name);
 }
 
+int Trampoline_CountSelectedMediaItems(ReaProject* proj) {
+  return Installed().CountSelectedMediaItems(proj);
+}
+
+MediaItem* Trampoline_GetSelectedMediaItem(ReaProject* proj, int idx) {
+  return Installed().GetSelectedMediaItem(proj, idx);
+}
+
+double Trampoline_GetMediaItemInfo_Value(MediaItem* item, const char* name) {
+  return Installed().GetMediaItemInfo_Value(item, name);
+}
+
+bool Trampoline_SetMediaItemInfo_Value(MediaItem* item, const char* name,
+                                       double value) {
+  return Installed().SetMediaItemInfo_Value(item, name, value);
+}
+
+double Trampoline_GetCursorPositionEx(ReaProject* proj) {
+  return Installed().GetCursorPositionEx(proj);
+}
+
+double Trampoline_GetPlayPositionEx(ReaProject* proj) {
+  return Installed().GetPlayPositionEx(proj);
+}
+
+double Trampoline_GetHZoomLevel() { return Installed().GetHZoomLevel(); }
+
+void Trampoline_SetEditCurPos2(ReaProject* proj, double time, bool moveView,
+                               bool seekPlay) {
+  Installed().SetEditCurPos2(proj, time, moveView, seekPlay);
+}
+
+void Trampoline_Undo_BeginBlock2(ReaProject* proj) {
+  Installed().Undo_BeginBlock2(proj);
+}
+
+void Trampoline_Undo_EndBlock2(ReaProject* proj, const char* desc, int flags) {
+  Installed().Undo_EndBlock2(proj, desc, flags);
+}
+
+void Trampoline_Undo_OnStateChangeEx2(ReaProject* proj, const char* desc,
+                                      int whichStates, int trackParm) {
+  Installed().Undo_OnStateChangeEx2(proj, desc, whichStates, trackParm);
+}
+
+double Trampoline_TimeMap_timeToQN_abs(ReaProject* proj, double time) {
+  return Installed().TimeMap_timeToQN_abs(proj, time);
+}
+
+double Trampoline_TimeMap_QNToTime_abs(ReaProject* proj, double qn) {
+  return Installed().TimeMap_QNToTime_abs(proj, qn);
+}
+
+double Trampoline_TimeMap2_timeToBeats(ReaProject* proj, double time,
+                                       int* measures, int* cml,
+                                       double* fullbeats, int* cdenom) {
+  return Installed().TimeMap2_timeToBeats(proj, time, measures, cml, fullbeats,
+                                          cdenom);
+}
+
+int Trampoline_NamedCommandLookup(const char* name) {
+  return Installed().NamedCommandLookup(name);
+}
+
 }  // namespace
 
 void ReaperApiMock::Install(ReaperApiMock& mock) {
@@ -251,6 +315,21 @@ void ReaperApiMock::Install(ReaperApiMock& mock) {
   ::CountTakeEnvelopes = &Trampoline_CountTakeEnvelopes;
   ::GetTakeEnvelope = &Trampoline_GetTakeEnvelope;
   ::GetTakeEnvelopeByName = &Trampoline_GetTakeEnvelopeByName;
+  ::CountSelectedMediaItems = &Trampoline_CountSelectedMediaItems;
+  ::GetSelectedMediaItem = &Trampoline_GetSelectedMediaItem;
+  ::GetMediaItemInfo_Value = &Trampoline_GetMediaItemInfo_Value;
+  ::SetMediaItemInfo_Value = &Trampoline_SetMediaItemInfo_Value;
+  ::GetCursorPositionEx = &Trampoline_GetCursorPositionEx;
+  ::GetPlayPositionEx = &Trampoline_GetPlayPositionEx;
+  ::GetHZoomLevel = &Trampoline_GetHZoomLevel;
+  ::SetEditCurPos2 = &Trampoline_SetEditCurPos2;
+  ::Undo_BeginBlock2 = &Trampoline_Undo_BeginBlock2;
+  ::Undo_EndBlock2 = &Trampoline_Undo_EndBlock2;
+  ::Undo_OnStateChangeEx2 = &Trampoline_Undo_OnStateChangeEx2;
+  ::TimeMap_timeToQN_abs = &Trampoline_TimeMap_timeToQN_abs;
+  ::TimeMap_QNToTime_abs = &Trampoline_TimeMap_QNToTime_abs;
+  ::TimeMap2_timeToBeats = &Trampoline_TimeMap2_timeToBeats;
+  ::NamedCommandLookup = &Trampoline_NamedCommandLookup;
 }
 
 void ReaperApiMock::Uninstall() {
@@ -301,4 +380,19 @@ void ReaperApiMock::Uninstall() {
   ::CountTakeEnvelopes = nullptr;
   ::GetTakeEnvelope = nullptr;
   ::GetTakeEnvelopeByName = nullptr;
+  ::CountSelectedMediaItems = nullptr;
+  ::GetSelectedMediaItem = nullptr;
+  ::GetMediaItemInfo_Value = nullptr;
+  ::SetMediaItemInfo_Value = nullptr;
+  ::GetCursorPositionEx = nullptr;
+  ::GetPlayPositionEx = nullptr;
+  ::GetHZoomLevel = nullptr;
+  ::SetEditCurPos2 = nullptr;
+  ::Undo_BeginBlock2 = nullptr;
+  ::Undo_EndBlock2 = nullptr;
+  ::Undo_OnStateChangeEx2 = nullptr;
+  ::TimeMap_timeToQN_abs = nullptr;
+  ::TimeMap_QNToTime_abs = nullptr;
+  ::TimeMap2_timeToBeats = nullptr;
+  ::NamedCommandLookup = nullptr;
 }
