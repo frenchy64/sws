@@ -1166,25 +1166,79 @@ TEST_F(MoveGridToMouseTest,
   EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
 }
 
-TEST_F(MoveGridToMouseTest, RelativeToEditCursorIgnoresMarkersBeforeAnchor) {
+TEST_F(MoveGridToMouseTest,
+       DraggingTempoMarkerRelativeToEditCursorBeforeMarkerMovesIt) {
+  // Edit cursor is on bar 3, so bar 2 is dragged from 2 s to 3 s, and the
+  // segment before it is retempoed to keep bar 1 to bar 2 quarter notes
   points = {
-      {0.0, 120.0, SQUARE, 0.0, false, 0},
-      {2.0, 120.0, SQUARE, 0.0, false, 0},
-      {4.0, 120.0, SQUARE, 0.0, false, 0},  // anchor on edit cursor
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 0},  // bar 2: dragged
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // bar 4: anchor on edit cursor
   };
-  cursor = 4.0;
+  cursor = 6.0;
   COMMAND_T ct = MakeCommand(5);
 
-  fakeCursorTime = 2.0;  // grabs bar 2, which is before the anchor
+  fakeCursorTime = 2.0;
   MoveGridToMouse(&ct);
-  fakeCursorTime =
-      2.5;  // still closest to bar 2, which can't move before the anchor
+  fakeCursorTime = 3.0;
   MoveGridToMouse(&ct);
 
   ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(80.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(3.0, points[1].time, 1e-6);
+  EXPECT_NEAR(160.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(6.0, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest,
+       DraggingTempoMarkerRelativeToEditCursorMovesPointsInBetweenAsGroup) {
+  // Bars 2 and 3 are between bar 1 and the anchor on bar 4. Bar 2 is dragged
+  // from 2 s to 3 s, bar 3 keeps its quarter note distance to the anchor
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 0},  // bar 2: dragged
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: moves with bar 2
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // bar 4: anchor on edit cursor
+  };
+  cursor = 6.0;
+  COMMAND_T ct = MakeCommand(5);
+
+  fakeCursorTime = 2.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 3.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(4u, points.size());
+  EXPECT_NEAR(80.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(3.0, points[1].time, 1e-6);
+  EXPECT_NEAR(160.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(4.5, points[2].time, 1e-6);
+  EXPECT_NEAR(160.0, points[2].bpm, 1e-6);
+  EXPECT_NEAR(6.0, points[3].time, 1e-6);
+  EXPECT_NEAR(120.0, points[3].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest,
+       DraggingTempoMarkerRelativeToEditCursorCannotCrossAnchor) {
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},
+      {2.0, 120.0, SQUARE, 0.0, false, 0},  // dragged
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // anchor on edit cursor
+  };
+  cursor = 6.0;
+  COMMAND_T ct = MakeCommand(5);
+
+  fakeCursorTime = 2.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 7.0;  // past the anchor, so the move is illegal
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(120.0, points[0].bpm, 1e-6);
   EXPECT_NEAR(2.0, points[1].time, 1e-6);
   EXPECT_NEAR(120.0, points[1].bpm, 1e-6);
-  EXPECT_NEAR(4.0, points[2].time, 1e-6);
+  EXPECT_NEAR(6.0, points[2].time, 1e-6);
 }
 
 TEST_F(MoveGridToMouseTest,
