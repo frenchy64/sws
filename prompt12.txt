@@ -1,0 +1,21 @@
+see prior prompt*.txt files for context.
+update the "SWS/BR: Move closest tempo marker to mouse cursor relative to earliest selected tempo marker (perform until shortcut released)" of actions
+to also handle multiple selected tempo markers.
+background: in reaper, envelope points for non-tempo envelopes can be manipulated by selecting and dragging them. they all move as one entity, preserving
+relative distances between the selected points. when dragging multiple points on the tempo envelope in REAPER, there is no concept of an anchored point
+(except the first point, which is never moveable).
+I want to bring this convenience to the tempo envelope. the main difference is: all unselected points are anchored and selected points cannot move "across" them.
+this concept of "anchored" points vs moveable is already present in BR_Tempo.cpp.
+Rename this action to: "SWS/BR: Move selected tempo markers to mouse cursor (perform until shortcut released)" 
+write unit tests to consider corner cases:
+- if zero points are selected, move the nearest tempo marker. if none found, continue polling until action completes.
+  - this acts similarly to "SWS/BR: Move closest tempo marker to mouse cursor (perform until shortcut released)" and inherits its corner cases (e.g., time sig-only points are not anchors)
+- if one point is selected, acts similarly to "SWS/BR: Move closest tempo marker to mouse cursor (perform until shortcut released)" and inherits its corner cases (e.g., time sig-only points are not anchors)
+  - if the first tempo point is selected, do nothing. the first point in the tempo map can never be moved. continue polling until action completes.
+- if multiple points are selected, they should all be made to set tempo, so they all move in unison relative to each other.
+  - if the first tempo point is selected, use the first tempo point as the leftmost anchor. otherwise the leftmost anchor is the first tempo-setting point prior the the earliest selected point.
+  - the rightmost anchor (if any) is the first tempo-setting tempo point to the after the latest selected point.
+  - inbetween anchors are also possible. points inbetween selected points are anchors if they are tempo setting. if they are not tempo setting (time sig only), they are not anchored and maintain relative positions to their surroundings but never get a tempo set.
+  - for now, only consider square points in this case
+ask prompter for additional clarification on corner cases if needed.
+follow previous prompt procedures to finish the implementation.
