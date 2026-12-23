@@ -6,6 +6,7 @@
 include(GoogleTest)
 
 add_library(sws_cfillion_tests OBJECT
+  cfillion_test.cpp
   preview_test.cpp
   tempomarkerduplicator_test.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../preview.cpp

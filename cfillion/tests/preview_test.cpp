@@ -31,32 +31,32 @@ constexpr int kPlayFlags = 3;
 // pitch-shift API. PitchShiftSource takes ownership of Duplicate()'s result,
 // so this returns the fixture's instance and the fixture deletes it.
 class FakeSource : public PCM_source {
-public:
-  explicit FakeSource(double length) : m_length { length } {}
+ public:
+  explicit FakeSource(double length) : m_length{length} {}
 
-  PCM_source *Duplicate() override { return this; }
+  PCM_source* Duplicate() override { return this; }
   bool IsAvailable() override { return true; }
-  bool SetFileName(const char *) override { return false; }
-  const char *GetType() override { return "MIDI"; }
+  bool SetFileName(const char*) override { return false; }
+  const char* GetType() override { return "MIDI"; }
   int GetNumChannels() override { return 2; }
   double GetSampleRate() override { return 0.0; }
   double GetLength() override { return m_length; }
   int PropertiesWindow(HWND) override { return 0; }
-  void GetSamples(PCM_source_transfer_t *) override {}
-  void GetPeakInfo(PCM_source_peaktransfer_t *) override {}
-  void SaveState(ProjectStateContext *) override {}
-  int LoadState(const char *, ProjectStateContext *) override { return -1; }
+  void GetSamples(PCM_source_transfer_t*) override {}
+  void GetPeakInfo(PCM_source_peaktransfer_t*) override {}
+  void SaveState(ProjectStateContext*) override {}
+  int LoadState(const char*, ProjectStateContext*) override { return -1; }
   void Peaks_Clear(bool) override {}
   int PeaksBuild_Begin() override { return 0; }
   int PeaksBuild_Run() override { return 0; }
   void PeaksBuild_Finish() override {}
 
-private:
+ private:
   double m_length;
 };
 
 class PreviewTest : public testing::Test {
-protected:
+ protected:
   void SetUp() override {
     ReaperApiMock::Install(reaper);
     source = std::make_unique<FakeSource>(10.0);
@@ -68,7 +68,7 @@ protected:
     ON_CALL(reaper, ValidatePtr(_, _)).WillByDefault(Return(true));
     ON_CALL(reaper, ValidatePtr2(_, _, _)).WillByDefault(Return(true));
     ON_CALL(reaper, GetSetMediaTrackInfo(_, _, _))
-        .WillByDefault([](MediaTrack *track, const char *, void *) -> void * {
+        .WillByDefault([](MediaTrack* track, const char*, void*) -> void* {
           return track == kTrack ? kProject : nullptr;
         });
   }
@@ -86,16 +86,18 @@ TEST_F(PreviewTest, ConstructorRegistersTimerForFirstPreview) {
   EXPECT_CALL(reaper, plugin_register(StrEq("timer"), _)).WillOnce(Return(1));
   EXPECT_CALL(reaper, plugin_register(StrEq("-timer"), _)).WillOnce(Return(1));
 
-  { CF_Preview preview { source.get() }; }
+  {
+    CF_Preview preview{source.get()};
+  }
 }
 
 TEST_F(PreviewTest, IsValidIsFalseForUnregisteredPreview) {
-  CF_Preview *bogus = reinterpret_cast<CF_Preview *>(0x1234);
+  CF_Preview* bogus = reinterpret_cast<CF_Preview*>(0x1234);
   EXPECT_FALSE(CF_Preview::isValid(bogus));
 }
 
 TEST_F(PreviewTest, IsValidTracksPlaybackState) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_TRUE(CF_Preview::isValid(&preview));
 
   preview.play(false);
@@ -107,9 +109,9 @@ TEST_F(PreviewTest, IsValidTracksPlaybackState) {
 }
 
 TEST_F(PreviewTest, StopAllRequestsStopOfEveryPreview) {
-  CF_Preview first { source.get() };
+  CF_Preview first{source.get()};
   auto second_source = std::make_unique<FakeSource>(10.0);
-  CF_Preview second { second_source.get() };
+  CF_Preview second{second_source.get()};
   first.play(false);
   second.play(false);
 
@@ -120,7 +122,7 @@ TEST_F(PreviewTest, StopAllRequestsStopOfEveryPreview) {
 }
 
 TEST_F(PreviewTest, PlayStartsPreviewWithMeasureAlign) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setMeasureAlign(0.5);
   EXPECT_CALL(reaper, PlayPreviewEx(_, kPlayFlags, DoubleEq(0.5)))
       .WillOnce(Return(1));
@@ -129,7 +131,7 @@ TEST_F(PreviewTest, PlayStartsPreviewWithMeasureAlign) {
 }
 
 TEST_F(PreviewTest, PlayIgnoresMeasureAlignWhenNotObeyed) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setMeasureAlign(0.5);
   EXPECT_CALL(reaper, PlayPreviewEx(_, kPlayFlags, DoubleEq(0.0)))
       .WillOnce(Return(1));
@@ -138,7 +140,7 @@ TEST_F(PreviewTest, PlayIgnoresMeasureAlignWhenNotObeyed) {
 }
 
 TEST_F(PreviewTest, PlayOnTrackUsesTrackPreview) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setOutput(kTrack);
   EXPECT_CALL(reaper, PlayTrackPreview2Ex(kProject, _, kPlayFlags, _))
       .WillOnce(Return(1));
@@ -147,7 +149,7 @@ TEST_F(PreviewTest, PlayOnTrackUsesTrackPreview) {
 }
 
 TEST_F(PreviewTest, PlayFailureLeavesPreviewIdle) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_CALL(reaper, PlayPreviewEx(_, _, _)).WillOnce(Return(0));
   EXPECT_CALL(reaper, StopPreview(_)).Times(0);
 
@@ -156,7 +158,7 @@ TEST_F(PreviewTest, PlayFailureLeavesPreviewIdle) {
 }
 
 TEST_F(PreviewTest, PlayWhilePlayingDoesNotRestart) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_CALL(reaper, PlayPreviewEx(_, _, _)).WillOnce(Return(1));
 
   EXPECT_TRUE(preview.play(false));
@@ -164,7 +166,7 @@ TEST_F(PreviewTest, PlayWhilePlayingDoesNotRestart) {
 }
 
 TEST_F(PreviewTest, StopHaltsPlaybackSynchronously) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.play(false);
   EXPECT_CALL(reaper, StopPreview(_)).WillOnce(Return(1));
 
@@ -172,7 +174,7 @@ TEST_F(PreviewTest, StopHaltsPlaybackSynchronously) {
 }
 
 TEST_F(PreviewTest, StopWithoutPlaybackIsNoOp) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_CALL(reaper, StopPreview(_)).Times(0);
 
   EXPECT_TRUE(preview.stop());
@@ -181,7 +183,7 @@ TEST_F(PreviewTest, StopWithoutPlaybackIsNoOp) {
 TEST_F(PreviewTest, StopAsyncDefersToTimerUntilDestroyed) {
   EXPECT_CALL(reaper, StopPreview(_)).Times(1);
   {
-    CF_Preview preview { source.get() };
+    CF_Preview preview{source.get()};
     preview.play(false);
 
     EXPECT_FALSE(preview.stop(false, true));
@@ -190,7 +192,7 @@ TEST_F(PreviewTest, StopAsyncDefersToTimerUntilDestroyed) {
 }
 
 TEST_F(PreviewTest, StopWithFadeOutDefersUntilFadeCompletes) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setFadeOutLen(0.1);
   preview.play(false);
 
@@ -200,12 +202,12 @@ TEST_F(PreviewTest, StopWithFadeOutDefersUntilFadeCompletes) {
 }
 
 TEST_F(PreviewTest, IsDanglingWhenIdle) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_TRUE(preview.isDangling());
 }
 
 TEST_F(PreviewTest, IsDanglingWhenPastEndAndNotLooping) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.play(false);
   preview.setPosition(10.0);
 
@@ -213,7 +215,7 @@ TEST_F(PreviewTest, IsDanglingWhenPastEndAndNotLooping) {
 }
 
 TEST_F(PreviewTest, IsNotDanglingWhenPastEndButLooping) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setLoop(true);
   preview.play(false);
   preview.setPosition(10.0);
@@ -222,7 +224,7 @@ TEST_F(PreviewTest, IsNotDanglingWhenPastEndButLooping) {
 }
 
 TEST_F(PreviewTest, IsDanglingWhenProjectIsInvalid) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setOutput(kTrack);
   preview.play(false);
   EXPECT_FALSE(preview.isDangling());
@@ -232,16 +234,17 @@ TEST_F(PreviewTest, IsDanglingWhenProjectIsInvalid) {
 }
 
 TEST_F(PreviewTest, IsDanglingWhenPreviewTrackIsInvalid) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setOutput(kTrack);
   preview.play(false);
 
-  EXPECT_CALL(reaper, ValidatePtr2(kProject, kTrack, _)).WillOnce(Return(false));
+  EXPECT_CALL(reaper, ValidatePtr2(kProject, kTrack, _))
+      .WillOnce(Return(false));
   EXPECT_TRUE(preview.isDangling());
 }
 
 TEST_F(PreviewTest, PositionRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(0.0, preview.getPosition());
 
   preview.setPosition(4.0);
@@ -249,21 +252,21 @@ TEST_F(PreviewTest, PositionRoundTrips) {
 }
 
 TEST_F(PreviewTest, LengthIsDelegatedToSource) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(10.0, preview.getLength());
 }
 
 TEST_F(PreviewTest, PeakReadsSourceChannelsOnly) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   double peak = -1.0;
 
   EXPECT_TRUE(preview.getPeak(0, &peak));
   EXPECT_DOUBLE_EQ(0.0, peak);
-  EXPECT_FALSE(preview.getPeak(16, &peak)); // MIDI sources report 16 channels
+  EXPECT_FALSE(preview.getPeak(16, &peak));  // MIDI sources report 16 channels
 }
 
 TEST_F(PreviewTest, OutputChannelDefaultsAndRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_EQ(0, preview.getOutputChannel());
   EXPECT_EQ(nullptr, preview.getOutputTrack());
 
@@ -273,14 +276,14 @@ TEST_F(PreviewTest, OutputChannelDefaultsAndRoundTrips) {
 }
 
 TEST_F(PreviewTest, NegativeOutputChannelIsIgnored) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setOutput(2);
   preview.setOutput(-1);
   EXPECT_EQ(2, preview.getOutputChannel());
 }
 
 TEST_F(PreviewTest, OutputTrackRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setOutput(kTrack);
 
   EXPECT_EQ(kTrack, preview.getOutputTrack());
@@ -288,7 +291,7 @@ TEST_F(PreviewTest, OutputTrackRoundTrips) {
 }
 
 TEST_F(PreviewTest, SetOutputWhilePlayingRedirectsToNewChannel) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   preview.setOutput(kTrack);
   preview.play(false);
 
@@ -299,7 +302,7 @@ TEST_F(PreviewTest, SetOutputWhilePlayingRedirectsToNewChannel) {
 }
 
 TEST_F(PreviewTest, LoopRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_FALSE(preview.getLoop());
 
   preview.setLoop(true);
@@ -307,7 +310,7 @@ TEST_F(PreviewTest, LoopRoundTrips) {
 }
 
 TEST_F(PreviewTest, MeasureAlignRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(0.0, preview.getMeasureAlign());
 
   preview.setMeasureAlign(1.5);
@@ -315,7 +318,7 @@ TEST_F(PreviewTest, MeasureAlignRoundTrips) {
 }
 
 TEST_F(PreviewTest, VolumeRoundTripsAndRejectsNegative) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(1.0, preview.getVolume());
 
   preview.setVolume(0.5);
@@ -326,7 +329,7 @@ TEST_F(PreviewTest, VolumeRoundTripsAndRejectsNegative) {
 }
 
 TEST_F(PreviewTest, PanRoundTripsAndRejectsOutOfRange) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(0.0, preview.getPan());
 
   preview.setPan(0.25);
@@ -337,7 +340,7 @@ TEST_F(PreviewTest, PanRoundTripsAndRejectsOutOfRange) {
 }
 
 TEST_F(PreviewTest, PlayRateRoundTripsAndRejectsOutOfRange) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(1.0, preview.getPlayRate());
 
   preview.setPlayRate(2.0);
@@ -348,7 +351,7 @@ TEST_F(PreviewTest, PlayRateRoundTripsAndRejectsOutOfRange) {
 }
 
 TEST_F(PreviewTest, PitchRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(0.0, preview.getPitch());
 
   preview.setPitch(5.0);
@@ -356,7 +359,7 @@ TEST_F(PreviewTest, PitchRoundTrips) {
 }
 
 TEST_F(PreviewTest, PreservePitchRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_TRUE(preview.getPreservePitch());
 
   preview.setPreservePitch(false);
@@ -364,7 +367,7 @@ TEST_F(PreviewTest, PreservePitchRoundTrips) {
 }
 
 TEST_F(PreviewTest, PitchModeRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_EQ(-1, preview.getPitchMode());
 
   preview.setPitchMode(2);
@@ -372,7 +375,7 @@ TEST_F(PreviewTest, PitchModeRoundTrips) {
 }
 
 TEST_F(PreviewTest, FadeInLenRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(0.0, preview.getFadeInLen());
 
   preview.setFadeInLen(0.5);
@@ -380,7 +383,7 @@ TEST_F(PreviewTest, FadeInLenRoundTrips) {
 }
 
 TEST_F(PreviewTest, FadeOutLenRoundTrips) {
-  CF_Preview preview { source.get() };
+  CF_Preview preview{source.get()};
   EXPECT_DOUBLE_EQ(0.0, preview.getFadeOutLen());
 
   preview.setFadeOutLen(0.5);
