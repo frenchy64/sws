@@ -1266,4 +1266,159 @@ TEST_F(MoveGridToMouseTest,
   EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
 }
 
+TEST_F(MoveGridToMouseTest, SelectedFirstTempoMarkerDoesNothingWhenMovedAlone) {
+  // The first tempo marker can never move, so a lone selected first marker
+  // leaves the map alone
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, true, 0},   // bar 1: selected, immovable
+      {2.0, 120.0, SQUARE, 0.0, false, 0},  // bar 2
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 0.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 1.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(2u, points.size());
+  EXPECT_NEAR(0.0, points[0].time, 1e-6);
+  EXPECT_NEAR(120.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(2.0, points[1].time, 1e-6);
+  EXPECT_NEAR(120.0, points[1].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest, DraggingSelectedTempoMarkersMovesThemAsGroup) {
+  // Bars 2 and 3 are selected and move together from 2 s to 2.5 s, bars 1 and
+  // 4 are unselected tempo markers and stay in place
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: anchor
+      {2.0, 120.0, SQUARE, 0.0, true, 0},   // bar 2: moved
+      {4.0, 120.0, SQUARE, 0.0, true, 0},   // bar 3: moved
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // bar 4: anchor
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 2.0;  // grabs bar 2, the selected marker closest to the mouse
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 2.5;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(4u, points.size());
+  EXPECT_NEAR(96.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(2.5, points[1].time, 1e-6);
+  EXPECT_NEAR(120.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(4.5, points[2].time, 1e-6);
+  EXPECT_NEAR(160.0, points[2].bpm, 1e-6);
+  EXPECT_NEAR(6.0, points[3].time, 1e-6);
+  EXPECT_NEAR(120.0, points[3].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest,
+       DraggingSelectedTempoMarkersKeepsTimeSigOnlyMarkerInBetween) {
+  // Bar 2 is time signature only and unselected, so it keeps its quarter note
+  // position after bar 1. Bars 3 and 4 are selected and move 1 s right. Bar 5
+  // is an unselected anchor
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: anchor
+      {2.0, 120.0, SQUARE, 0.0, false, 2},  // bar 2: time signature only
+      {4.0, 120.0, SQUARE, 0.0, true, 0},   // bar 3: moved
+      {6.0, 120.0, SQUARE, 0.0, true, 0},   // bar 4: moved
+      {8.0, 120.0, SQUARE, 0.0, false, 0},  // bar 5: anchor
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 4.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 5.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(5u, points.size());
+  EXPECT_NEAR(96.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(2.5, points[1].time, 1e-6);
+  EXPECT_EQ(2, points[1].partial & 2);
+  EXPECT_NEAR(5.0, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+  EXPECT_NEAR(7.0, points[3].time, 1e-6);
+  EXPECT_NEAR(240.0, points[3].bpm, 1e-6);
+  EXPECT_NEAR(8.0, points[4].time, 1e-6);
+  EXPECT_NEAR(120.0, points[4].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest,
+       DraggingSelectedTempoMarkersCannotCrossUnselectedAnchor) {
+  // Bar 3 is an unselected anchor between the selected bars 2 and 4. The first
+  // move is legal and the second one would push bar 2 past bar 3, so it is
+  // ignored
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: anchor
+      {2.0, 120.0, SQUARE, 0.0, true, 0},   // bar 2: moved
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: anchor
+      {6.0, 120.0, SQUARE, 0.0, true, 0},   // bar 4: moved
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 2.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 3.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 5.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(4u, points.size());
+  EXPECT_NEAR(80.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(3.0, points[1].time, 1e-6);
+  EXPECT_NEAR(240.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(4.0, points[2].time, 1e-6);
+  EXPECT_NEAR(80.0, points[2].bpm, 1e-6);
+  EXPECT_NEAR(7.0, points[3].time, 1e-6);
+  EXPECT_NEAR(120.0, points[3].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest, DraggingSelectedFirstTempoMarkerAnchorsGroup) {
+  // The selected first marker is the leftmost anchor, so only bar 2 moves,
+  // from 2 s to 3 s, and bar 1 takes the tempo of the new segment
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, true, 0},   // bar 1: selected, immovable
+      {2.0, 120.0, SQUARE, 0.0, true, 0},   // bar 2: moved
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: anchor
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 2.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 3.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(0.0, points[0].time, 1e-6);
+  EXPECT_NEAR(80.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(3.0, points[1].time, 1e-6);
+  EXPECT_NEAR(240.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(4.0, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest, DraggingSelectedTempoMarkersWithoutRightAnchor) {
+  // Nothing after the selection is an anchor, so bars 2 and 3 move 1 s right
+  // and the last marker keeps its tempo
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: anchor
+      {2.0, 120.0, SQUARE, 0.0, true, 0},   // bar 2: moved
+      {4.0, 120.0, SQUARE, 0.0, true, 0},   // bar 3: moved
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 2.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 3.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(80.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(3.0, points[1].time, 1e-6);
+  EXPECT_NEAR(120.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(5.0, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+}
+
 }  // namespace MoveGridToMouse_tests
