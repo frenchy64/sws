@@ -1,0 +1,11 @@
+see prompt.txt and prompt2.txt for history of this branch.
+I have confirmed the resolution of the problem described in previous prompts.
+one more problem is worth looking at. see "2.2 move time sig problem.RPP".
+reproduction:
+1. start with "1 setup.RPP"
+2. place edit cursor on bar 2.1
+3. Run "Move Closest Tempo Marker to edit cursor"
+4. result: tempo point 1 is correctly 96bpm, and tempo point 2 is correctly at still at bar 2. however tempo point 3 is at bar 2.3.40.
+   point 3 should be at bar 3. the problem is that tempo point 2 should be made into a tempo-setting point, it is currently a time-signature only point.
+   it's likely we need to (un)set the flag that it is a non-tempo setting point.
+write a unit test for this case, and then update the implementation to fix it.
