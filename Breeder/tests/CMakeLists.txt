@@ -8,6 +8,7 @@ include(GoogleTest)
 add_library(sws_breeder_tests OBJECT
   BR_ContinuousActions_test.cpp
   BR_EnvelopeUtil_test.cpp
+  BR_Loudness_test.cpp
   BR_MouseUtil_test.cpp
   BR_Tempo_test.cpp
   BR_TempoDlg_test.cpp
