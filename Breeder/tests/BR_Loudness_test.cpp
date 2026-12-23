@@ -4,7 +4,7 @@
 // clang-format on
 
 #include "Breeder/BR_Loudness.h"
-#include "Breeder/BR_Util.h"
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -16,11 +16,12 @@
 #include <string>
 #include <vector>
 
+#include "Breeder/BR_Util.h"
 #include "ReaperApiMock.h"
 #include "SharedStubs.h"
 
-using testing::DoubleEq;
 using testing::_;
+using testing::DoubleEq;
 using testing::NiceMock;
 using testing::Return;
 using testing::StrEq;
@@ -78,7 +79,8 @@ void* FakeGetSetMediaTrackInfo(MediaTrack*, const char* param, void* set) {
   return nullptr;
 }
 
-void* FakeGetSetMediaItemTakeInfo(MediaItem_Take*, const char* param, void* set) {
+void* FakeGetSetMediaItemTakeInfo(MediaItem_Take*, const char* param,
+                                  void* set) {
   if (!strcmp(param, "GUID")) return &g_takeGuid;
   if (!strcmp(param, "P_NAME")) return const_cast<char*>(g_takeName.c_str());
   static double s_volume = 1.0, s_pan = 0;
@@ -99,15 +101,21 @@ void* FakeGetSetMediaItemInfo(MediaItem*, const char* param, void* set) {
   return nullptr;
 }
 
-MediaItem_Take* FakeGetMediaItemTakeByGUID(ReaProject*, const GUID*) { return g_relinkTake; }
+MediaItem_Take* FakeGetMediaItemTakeByGUID(ReaProject*, const GUID*) {
+  return g_relinkTake;
+}
 MediaItem* FakeGetMediaItemTake_Item(MediaItem_Take*) { return kItem; }
 MediaTrack* FakeGetMediaItemTake_Track(MediaItem_Take*) { return kTrack; }
 bool FakeTakeIsMIDI(MediaItem_Take*) { return g_isMidi; }
 ReaProject* FakeEnumProjects(int, char*, int) { return nullptr; }
 AudioAccessor* FakeCreateTrackAudioAccessor(MediaTrack*) { return kAccessor; }
-AudioAccessor* FakeCreateTakeAudioAccessor(MediaItem_Take*) { return kAccessor; }
+AudioAccessor* FakeCreateTakeAudioAccessor(MediaItem_Take*) {
+  return kAccessor;
+}
 void FakeDestroyAudioAccessor(AudioAccessor*) {}
-void FakeGetAudioAccessorHash(AudioAccessor*, char* hash) { snprintf(hash, 128, "hash"); }
+void FakeGetAudioAccessorHash(AudioAccessor*, char* hash) {
+  snprintf(hash, 128, "hash");
+}
 double FakeGetAudioAccessorStartTime(AudioAccessor*) { return g_accessorStart; }
 double FakeGetAudioAccessorEndTime(AudioAccessor*) { return g_accessorEnd; }
 bool FakeAudioAccessorValidateState(AudioAccessor*) { return false; }
@@ -130,7 +138,9 @@ BOOL FakeWritePrivateProfileString(const char* appname, const char* keyname,
 
 void FakeDestroyWindow(HWND) {}
 void FakeUpdateItemInProject(MediaItem*) {}
-bool FakeValidatePtr2(ReaProject*, void* ptr, const char*) { return ptr != nullptr; }
+bool FakeValidatePtr2(ReaProject*, void* ptr, const char*) {
+  return ptr != nullptr;
+}
 ReaProject* FakeGetCurrentProjectInLoadSave() { return kProject; }
 void FakeScreensetRegisterNew(char*, screensetNewCallbackFunc, void*) {}
 void FakeScreensetUnregister(char*) {}
@@ -151,20 +161,26 @@ LRESULT FakeSendMessage(HWND, UINT msg, WPARAM wParam, LPARAM) {
   if (msg == WM_COMMAND) g_sentCommands.push_back(LOWORD(wParam));
   return 0;
 }
-BOOL FakeGetPrivateProfileStruct(const char*, const char*, void*, int, const char*) { return FALSE; }
-BOOL FakeWritePrivateProfileStruct(const char*, const char*, const void*, int, const char*) { return TRUE; }
+BOOL FakeGetPrivateProfileStruct(const char*, const char*, void*, int,
+                                 const char*) {
+  return FALSE;
+}
+BOOL FakeWritePrivateProfileStruct(const char*, const char*, const void*, int,
+                                   const char*) {
+  return TRUE;
+}
 
 // REAPER's GUID <-> string format: {8-4-4-4-12 hex digits}.
 void FakeGuidToString(const GUID* g, char* str) {
-  snprintf(str, 64, "{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}", g->Data1,
-           g->Data2, g->Data3, g->Data4[0], g->Data4[1], g->Data4[2], g->Data4[3],
-           g->Data4[4], g->Data4[5], g->Data4[6], g->Data4[7]);
+  snprintf(str, 64, "{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}",
+           g->Data1, g->Data2, g->Data3, g->Data4[0], g->Data4[1], g->Data4[2],
+           g->Data4[3], g->Data4[4], g->Data4[5], g->Data4[6], g->Data4[7]);
 }
 
 void FakeStringToGuid(const char* str, GUID* g) {
   unsigned d1, d2, d3, d4[8];
-  sscanf(str, "{%8X-%4X-%4X-%2X%2X-%2X%2X%2X%2X%2X%2X}", &d1, &d2, &d3, &d4[0], &d4[1],
-         &d4[2], &d4[3], &d4[4], &d4[5], &d4[6], &d4[7]);
+  sscanf(str, "{%8X-%4X-%4X-%2X%2X-%2X%2X%2X%2X%2X%2X}", &d1, &d2, &d3, &d4[0],
+         &d4[1], &d4[2], &d4[3], &d4[4], &d4[5], &d4[6], &d4[7]);
   g->Data1 = d1;
   g->Data2 = static_cast<unsigned short>(d2);
   g->Data3 = static_cast<unsigned short>(d3);
@@ -174,10 +190,12 @@ void FakeRefreshToolbar(int) {}
 void FakeShowWindow(HWND, int) {}
 void FakeSetFocus(HWND) {}
 
-// In-memory project state context used for SaveObject/RestoreObject/LoadProjPref.
+// In-memory project state context used for
+// SaveObject/RestoreObject/LoadProjPref.
 class FakeStateCtx : public ProjectStateContext {
  public:
-  explicit FakeStateCtx(std::vector<std::string> lines = {}) : input(std::move(lines)) {}
+  explicit FakeStateCtx(std::vector<std::string> lines = {})
+      : input(std::move(lines)) {}
 
   void AddLine(const char* fmt, ...) override {
     char buf[1024];
@@ -266,8 +284,12 @@ class LoudnessTest : public testing::Test {
         .WillByDefault(Return(0));
     ON_CALL(reaper, GetMasterTrack(_)).WillByDefault(Return(nullptr));
     // GuidToTrack (a SWS helper) resolves tracks through these REAPER calls.
-    ON_CALL(reaper, CountTracks(_)).WillByDefault([](ReaProject*) { return g_relinkTrack ? 1 : 0; });
-    ON_CALL(reaper, GetTrack(_, _)).WillByDefault([](ReaProject*, int) { return g_relinkTrack; });
+    ON_CALL(reaper, CountTracks(_)).WillByDefault([](ReaProject*) {
+      return g_relinkTrack ? 1 : 0;
+    });
+    ON_CALL(reaper, GetTrack(_, _)).WillByDefault([](ReaProject*, int) {
+      return g_relinkTrack;
+    });
 
     GetSetMediaTrackInfo = &FakeGetSetMediaTrackInfo;
     GetSetMediaTrackInfo = &FakeGetSetMediaTrackInfo;
@@ -349,9 +371,9 @@ class LoudnessTest : public testing::Test {
   }
 
   // Builds the ini/project-state text that RestoreObject expects for a track.
-  static std::vector<std::string> TrackObjectLines(const std::string& measurements,
-                                                   const std::string& momentary = "",
-                                                   const std::string& shortTerm = "") {
+  static std::vector<std::string> TrackObjectLines(
+      const std::string& measurements, const std::string& momentary = "",
+      const std::string& shortTerm = "") {
     // String form of kTrackGuid.
     const std::string guid = "{11111111-2222-3333-0102-030405060708}";
     std::vector<std::string> lines = {
@@ -392,7 +414,8 @@ TEST_F(ObjectTest, DefaultObjectHasNoTargetAndDefaultOptions) {
   EXPECT_TRUE(obj.GetDoDualMonoMode());
 
   double integrated, range, truePeak, truePeakPos, shortTermMax, momentaryMax;
-  obj.GetAnalyzeData(&integrated, &range, &truePeak, &truePeakPos, &shortTermMax, &momentaryMax, nullptr, nullptr);
+  obj.GetAnalyzeData(&integrated, &range, &truePeak, &truePeakPos,
+                     &shortTermMax, &momentaryMax, nullptr, nullptr);
   EXPECT_EQ(integrated, NEGATIVE_INF);
   EXPECT_EQ(range, 0);
   EXPECT_EQ(truePeak, NEGATIVE_INF);
@@ -527,7 +550,8 @@ TEST_F(ObjectTest, StaleTrackPointerIsRelinkedByGuid) {
   g_relinkTrack = kOtherTrack;
 
   EXPECT_TRUE(obj.IsTargetValid());
-  EXPECT_CALL(reaper, GetMediaTrackInfo_Value(kOtherTrack, StrEq("IP_TRACKNUMBER")))
+  EXPECT_CALL(reaper,
+              GetMediaTrackInfo_Value(kOtherTrack, StrEq("IP_TRACKNUMBER")))
       .WillOnce(Return(5));
   EXPECT_EQ(obj.GetTrackNumber(), 5);
 }
@@ -571,7 +595,8 @@ TEST_F(ObjectTest, AbortAnalyzeWithoutAnalysisIsNoOp) {
 
 TEST_F(ObjectTest, RestoreObjectLoadsMeasurementsAndStatus) {
   BR_LoudnessObject obj;
-  FakeStateCtx ctx(TrackObjectLines("-20.0 4.5 -1.5 0.5 -17.0 -16.0", "-16.0 -15.0", "-17.0 -18.0"));
+  FakeStateCtx ctx(TrackObjectLines("-20.0 4.5 -1.5 0.5 -17.0 -16.0",
+                                    "-16.0 -15.0", "-17.0 -18.0"));
 
   EXPECT_TRUE(obj.RestoreObject(&ctx));
   EXPECT_TRUE(obj.IsTrack());
@@ -595,7 +620,8 @@ TEST_F(ObjectTest, RestoreObjectLoadsMeasurementsAndStatus) {
   EXPECT_TRUE(obj.GetDoDualMonoMode());
 
   std::vector<double> shortTerm, momentary;
-  obj.GetAnalyzeData(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &shortTerm, &momentary);
+  obj.GetAnalyzeData(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                     &shortTerm, &momentary);
   EXPECT_EQ(shortTerm, (std::vector<double>{-17.0, -18.0}));
   EXPECT_EQ(momentary, (std::vector<double>{-16.0, -15.0}));
 }
@@ -622,7 +648,8 @@ TEST_F(ObjectTest, SaveObjectWritesNothingWithoutValidTarget) {
 
 TEST_F(ObjectTest, SaveObjectRoundTripsThroughRestoreObject) {
   BR_LoudnessObject source(kTrack);
-  FakeStateCtx input(TrackObjectLines("-20.0 4.5 -1.5 0.5 -17.0 -16.0", "-16.0 -15.0", "-17.0 -18.0"));
+  FakeStateCtx input(TrackObjectLines("-20.0 4.5 -1.5 0.5 -17.0 -16.0",
+                                      "-16.0 -15.0", "-17.0 -18.0"));
   ASSERT_TRUE(source.RestoreObject(&input));
 
   // Restore a fresh object from the lines written by SaveObject.
@@ -635,8 +662,10 @@ TEST_F(ObjectTest, SaveObjectRoundTripsThroughRestoreObject) {
   BR_LoudnessObject copy;
   FakeStateCtx replay(saved.output);
   EXPECT_TRUE(copy.RestoreObject(&replay));
-  EXPECT_DOUBLE_EQ(copy.GetColumnVal(COL_INTEGRATED, 0), source.GetColumnVal(COL_INTEGRATED, 0));
-  EXPECT_DOUBLE_EQ(copy.GetColumnVal(COL_MOMENTARY, 0), source.GetColumnVal(COL_MOMENTARY, 0));
+  EXPECT_DOUBLE_EQ(copy.GetColumnVal(COL_INTEGRATED, 0),
+                   source.GetColumnVal(COL_INTEGRATED, 0));
+  EXPECT_DOUBLE_EQ(copy.GetColumnVal(COL_MOMENTARY, 0),
+                   source.GetColumnVal(COL_MOMENTARY, 0));
 }
 
 TEST_F(ObjectTest, AudioBoundsFollowTheAccessor) {
@@ -655,7 +684,8 @@ TEST_F(ObjectTest, MaxMomentaryPositionAdvancesBy400ms) {
   g_accessorStart = 2;
   BR_LoudnessObject obj(kTrack);
   // The max momentary (-15.0) is the third sample, so it sits 2 * 0.4 s in.
-  FakeStateCtx ctx(TrackObjectLines("-20.0 4.5 -1.5 0.5 -17.0 -15.0", "-20.0 -18.0 -15.0"));
+  FakeStateCtx ctx(
+      TrackObjectLines("-20.0 4.5 -1.5 0.5 -17.0 -15.0", "-20.0 -18.0 -15.0"));
   ASSERT_TRUE(obj.RestoreObject(&ctx));
 
   EXPECT_NEAR(obj.GetMaxMomentaryPos(false), 0.8, 1e-9);
@@ -665,7 +695,8 @@ TEST_F(ObjectTest, MaxMomentaryPositionAdvancesBy400ms) {
 TEST_F(ObjectTest, MaxShortTermPositionAdvancesBy3s) {
   g_accessorStart = 2;
   BR_LoudnessObject obj(kTrack);
-  FakeStateCtx ctx(TrackObjectLines("-20.0 4.5 -1.5 0.5 -17.0 -15.0", "", "-20.0 -17.0 -19.0"));
+  FakeStateCtx ctx(TrackObjectLines("-20.0 4.5 -1.5 0.5 -17.0 -15.0", "",
+                                    "-20.0 -17.0 -19.0"));
   ASSERT_TRUE(obj.RestoreObject(&ctx));
 
   EXPECT_NEAR(obj.GetMaxShorttermPos(false), 3.0, 1e-9);
@@ -733,12 +764,20 @@ TEST_F(FunctionTest, NFDoAnalyzeTakeLoudnessRejectsNullAndMidiTakes) {
   double shortTerm = -1, momentary = -1, shortTermPos = -1, momentaryPos = -1;
 
   EXPECT_FALSE(NFDoAnalyzeTakeLoudness_IntegratedOnly(nullptr, &integrated));
-  EXPECT_FALSE(NFDoAnalyzeTakeLoudness(nullptr, true, &integrated, &range, &truePeak, &truePeakPos, &shortTerm, &momentary));
-  EXPECT_FALSE(NFDoAnalyzeTakeLoudness2(nullptr, true, &integrated, &range, &truePeak, &truePeakPos, &shortTerm, &momentary, &shortTermPos, &momentaryPos));
+  EXPECT_FALSE(NFDoAnalyzeTakeLoudness(nullptr, true, &integrated, &range,
+                                       &truePeak, &truePeakPos, &shortTerm,
+                                       &momentary));
+  EXPECT_FALSE(NFDoAnalyzeTakeLoudness2(
+      nullptr, true, &integrated, &range, &truePeak, &truePeakPos, &shortTerm,
+      &momentary, &shortTermPos, &momentaryPos));
 
   g_isMidi = true;
-  EXPECT_FALSE(NFDoAnalyzeTakeLoudness(kTake, true, &integrated, &range, &truePeak, &truePeakPos, &shortTerm, &momentary));
-  EXPECT_FALSE(NFDoAnalyzeTakeLoudness2(kTake, true, &integrated, &range, &truePeak, &truePeakPos, &shortTerm, &momentary, &shortTermPos, &momentaryPos));
+  EXPECT_FALSE(NFDoAnalyzeTakeLoudness(kTake, true, &integrated, &range,
+                                       &truePeak, &truePeakPos, &shortTerm,
+                                       &momentary));
+  EXPECT_FALSE(NFDoAnalyzeTakeLoudness2(
+      kTake, true, &integrated, &range, &truePeak, &truePeakPos, &shortTerm,
+      &momentary, &shortTermPos, &momentaryPos));
 
   // Nothing is written and no progress dialog is shown on failure.
   EXPECT_EQ(integrated, -1);
@@ -792,10 +831,12 @@ TEST_F(FunctionTest, NFAnalyzeItemsLoudnessAndShowProgressRunsOneModalDialog) {
 }
 
 TEST_F(FunctionTest, LoudnessInitRegistersAndExitSavesPreferences) {
-  EXPECT_CALL(reaper, plugin_register(StrEq("projectconfig"), _)).WillOnce(Return(1));
+  EXPECT_CALL(reaper, plugin_register(StrEq("projectconfig"), _))
+      .WillOnce(Return(1));
   EXPECT_EQ(LoudnessInitExit(true), 1);
 
-  EXPECT_CALL(reaper, plugin_register(StrEq("-projectconfig"), _)).WillOnce(Return(1));
+  EXPECT_CALL(reaper, plugin_register(StrEq("-projectconfig"), _))
+      .WillOnce(Return(1));
   EXPECT_EQ(LoudnessInitExit(false), 1);
   EXPECT_TRUE(g_profileValues.count("SWS/BR - LoudnessPref"));
 }
@@ -849,7 +890,8 @@ TEST_F(PrefTest, GlobalPrefRoundTripsThroughIni) {
   EXPECT_DOUBLE_EQ(pref.GetGraphMax(), -10);
 
   pref.SaveGlobalPref();
-  EXPECT_EQ(g_profileValues["SWS/BR - LoudnessPref"], "-18.000000 0 -50.000000 -10.000000");
+  EXPECT_EQ(g_profileValues["SWS/BR - LoudnessPref"],
+            "-18.000000 0 -50.000000 -10.000000");
 
   // Restore defaults for other tests (the preference object is a singleton).
   g_profileValues.clear();
@@ -872,7 +914,9 @@ TEST_F(PrefTest, ProjectPrefOverridesGlobalUntilCleaned) {
 
   FakeStateCtx saved;
   pref.SaveProjPref(&saved);
-  EXPECT_EQ(saved.output, (std::vector<std::string>{"<BR_LOUDNESS", "LU -20.000000", "GRAPH -45.000000 -12.000000", ">"}));
+  EXPECT_EQ(saved.output,
+            (std::vector<std::string>{"<BR_LOUDNESS", "LU -20.000000",
+                                      "GRAPH -45.000000 -12.000000", ">"}));
 
   pref.CleanProjPref();
   EXPECT_DOUBLE_EQ(pref.GetReferenceLU(), -23);
@@ -920,7 +964,8 @@ class WindowTest : public LoudnessTest {
 TEST_F(WindowTest, DockableOptionsRoundTripThroughSetAndGetProperty) {
   BR_AnalyzeLoudnessWnd wnd;
 
-  EXPECT_TRUE(wnd.SetProperty(BR_AnalyzeLoudnessWnd::DO_HIGH_PRECISION_MODE, false));
+  EXPECT_TRUE(
+      wnd.SetProperty(BR_AnalyzeLoudnessWnd::DO_HIGH_PRECISION_MODE, false));
   EXPECT_FALSE(wnd.GetProperty(BR_AnalyzeLoudnessWnd::DO_HIGH_PRECISION_MODE));
   EXPECT_TRUE(wnd.SetProperty(BR_AnalyzeLoudnessWnd::DO_DUAL_MONO_MODE, false));
   EXPECT_FALSE(wnd.GetProperty(BR_AnalyzeLoudnessWnd::DO_DUAL_MONO_MODE));
@@ -939,7 +984,8 @@ TEST_F(WindowTest, PropertiesSaveAndLoadThroughIni) {
   BR_AnalyzeLoudnessWnd wnd;
   wnd.SetProperty(BR_AnalyzeLoudnessWnd::DO_HIGH_PRECISION_MODE, false);
   wnd.SaveProperties();
-  EXPECT_EQ(g_profileValues["SWS/BR - AnalyzeLoudness"], "0 1 1 1 0 1 1 1 0 0 1");
+  EXPECT_EQ(g_profileValues["SWS/BR - AnalyzeLoudness"],
+            "0 1 1 1 0 1 1 1 0 0 1");
 
   wnd.SetProperty(BR_AnalyzeLoudnessWnd::DO_HIGH_PRECISION_MODE, true);
   wnd.LoadProperties();
@@ -996,7 +1042,8 @@ TEST_F(WindowTest, GoToCommandsMoveEditCursorToAnalysisMaxima) {
   IsHighPrecisionOptionEnabled(nullptr);
 
   BR_LoudnessObject obj(kTrack);
-  FakeStateCtx ctx(TrackObjectLines("-20.0 4.5 -1.5 1.5 -17.0 -15.0", "-20.0 -18.0 -15.0", "-20.0 -17.0 -19.0"));
+  FakeStateCtx ctx(TrackObjectLines("-20.0 4.5 -1.5 1.5 -17.0 -15.0",
+                                    "-20.0 -18.0 -15.0", "-20.0 -17.0 -19.0"));
   ASSERT_TRUE(obj.RestoreObject(&ctx));
 
   // Project-time positions: audio start (2) plus the offset of each maximum.
