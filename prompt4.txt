@@ -1,0 +1,8 @@
+a final problem, saved as "2.3 should not set tempo.RPP".
+1. start with "1 setup.RPP"
+2. remove tempo point 3
+3. place cursor on bar 3
+4. run "Move Closest Tempo Marker to edit cursor"
+5. tempo point 2 was incorrectly made to set tempo. because it has no tempo-setting markers after it, it should not set tempo.
+
+also consider when there are non tempo setting points after point 2: they should also not set tempo and be moved based on the anchor point
