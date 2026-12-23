@@ -65,6 +65,13 @@
   X(int, NamedCommandLookup, (const char*))                                   \
   X(int, plugin_register, (const char*, void*))                               \
   X(bool, ValidatePtr, (void*, const char*))                                  \
+  X(bool, ValidatePtr2, (ReaProject*, void*, const char*))                    \
+  X(int, PlayPreviewEx, (preview_register_t*, int, double))                   \
+  X(int, PlayTrackPreview2Ex, (ReaProject*, preview_register_t*, int, double)) \
+  X(void, PCM_Source_Destroy, (PCM_source*))                                  \
+  X(int, StopPreview, (preview_register_t*))                                  \
+  X(int, StopTrackPreview2, (ReaProject*, preview_register_t*))               \
+  X(void*, GetSetMediaTrackInfo, (MediaTrack*, const char*, void*))           \
   X(void, PreventUIRefresh, (int))                                            \
   X(void*, projectconfig_var_addr, (ReaProject*, int))                        \
   X(int, projectconfig_var_getoffs, (const char*, int*))                      \

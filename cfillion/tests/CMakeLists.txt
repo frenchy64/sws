@@ -6,7 +6,9 @@
 include(GoogleTest)
 
 add_library(sws_cfillion_tests OBJECT
+  preview_test.cpp
   tempomarkerduplicator_test.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../preview.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../tempomarkerduplicator.cpp
 )
 target_link_libraries(sws_cfillion_tests PUBLIC sws_reaper_mock GTest::gmock WDL::WDL)
