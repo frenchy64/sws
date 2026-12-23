@@ -100,13 +100,11 @@ class TempoMarkerDuplicatorTest : public testing::Test {
       return static_cast<int>(dstItems.size());
     });
     ON_CALL(reaper, GetMediaItem(_, _))
-        .WillByDefault([this](ReaProject*, int index) {
-          return dstItems[index];
-        });
+        .WillByDefault(
+            [this](ReaProject*, int index) { return dstItems[index]; });
     ON_CALL(reaper, GetMediaItemInfo_Value(_, _))
-        .WillByDefault([this](MediaItem* item, const char*) {
-          return attachModes[item];
-        });
+        .WillByDefault(
+            [this](MediaItem* item, const char*) { return attachModes[item]; });
     ON_CALL(reaper, SetMediaItemInfo_Value(_, _, _))
         .WillByDefault([this](MediaItem* item, const char*, double value) {
           attachModes[item] = value;
@@ -123,7 +121,8 @@ class TempoMarkerDuplicatorTest : public testing::Test {
 };
 
 TEST_F(TempoMarkerDuplicatorTest, CopyRangeCopiesPointsAndEdgesToTarget) {
-  const std::string source = MakeChunk({{0, 120}, {2, 100}, {3, 140}, {6, 160}});
+  const std::string source =
+      MakeChunk({{0, 120}, {2, 100}, {3, 140}, {6, 160}});
   chunks[kSrcEnv] = source;
 
   TempoMarkerDuplicator duplicator(kSrcProject);
@@ -132,8 +131,14 @@ TEST_F(TempoMarkerDuplicatorTest, CopyRangeCopiesPointsAndEdgesToTarget) {
 
   // left edge at 11 (tempo before the region), copied points, right edge at
   // 14 (tempo that was in effect at the target position before the paste)
-  EXPECT_EQ((Points{{0, 120}, {2, 100}, {3, 140}, {6, 160}, {11, 120},
-                    {12, 100}, {13, 140}, {14, 160}}),
+  EXPECT_EQ((Points{{0, 120},
+                    {2, 100},
+                    {3, 140},
+                    {6, 160},
+                    {11, 120},
+                    {12, 100},
+                    {13, 140},
+                    {14, 160}}),
             ParsePoints(chunks[kDstEnv]));
   EXPECT_EQ(source, chunks[kSrcEnv]);
 }
@@ -145,9 +150,16 @@ TEST_F(TempoMarkerDuplicatorTest, ConstructorSortsPointsBeforeCopying) {
   duplicator.copyRange(1, 4, 10);
   duplicator.commit(kDstProject);
 
-  // the left edge must come from the marker at 0, not the last line of the chunk
-  EXPECT_EQ((Points{{0, 120}, {2, 100}, {3, 140}, {6, 160}, {11, 120},
-                    {12, 100}, {13, 140}, {14, 160}}),
+  // the left edge must come from the marker at 0, not the last line of the
+  // chunk
+  EXPECT_EQ((Points{{0, 120},
+                    {2, 100},
+                    {3, 140},
+                    {6, 160},
+                    {11, 120},
+                    {12, 100},
+                    {13, 140},
+                    {14, 160}}),
             ParsePoints(chunks[kDstEnv]));
 }
 
@@ -158,12 +170,18 @@ TEST_F(TempoMarkerDuplicatorTest, CopyRangeStartingOnMarkerSkipsLeftEdge) {
   duplicator.copyRange(2, 3, 10);
   duplicator.commit(kDstProject);
 
-  EXPECT_EQ((Points{{0, 120}, {2, 100}, {3, 140}, {6, 160}, {12, 100},
-                    {13, 140}, {13, 160}}),
+  EXPECT_EQ((Points{{0, 120},
+                    {2, 100},
+                    {3, 140},
+                    {6, 160},
+                    {12, 100},
+                    {13, 140},
+                    {13, 160}}),
             ParsePoints(chunks[kDstEnv]));
 }
 
-TEST_F(TempoMarkerDuplicatorTest, CopyRangeWithinSegmentCopiesSurroundingTempo) {
+TEST_F(TempoMarkerDuplicatorTest,
+       CopyRangeWithinSegmentCopiesSurroundingTempo) {
   chunks[kSrcEnv] = MakeChunk({{0, 120}, {2, 100}, {3, 140}, {6, 160}});
 
   TempoMarkerDuplicator duplicator(kSrcProject);
@@ -171,9 +189,9 @@ TEST_F(TempoMarkerDuplicatorTest, CopyRangeWithinSegmentCopiesSurroundingTempo) 
   duplicator.commit(kDstProject);
 
   // no markers inside the region: only the edges are added
-  EXPECT_EQ((Points{{0, 120}, {2, 100}, {3, 140}, {6, 160}, {14, 140},
-                    {15, 160}}),
-            ParsePoints(chunks[kDstEnv]));
+  EXPECT_EQ(
+      (Points{{0, 120}, {2, 100}, {3, 140}, {6, 160}, {14, 140}, {15, 160}}),
+      ParsePoints(chunks[kDstEnv]));
 }
 
 TEST_F(TempoMarkerDuplicatorTest, CopyRangeWithoutSourceMarkersAddsNothing) {
@@ -203,8 +221,13 @@ TEST_F(TempoMarkerDuplicatorTest, DefaultProjectsUseCurrentProject) {
   duplicator.copyRange(1, 2, 10);
   duplicator.commit();
 
-  EXPECT_EQ((Points{{0, 120}, {2, 100}, {3, 140}, {6, 160}, {11, 120},
-                    {12, 100}, {12, 160}}),
+  EXPECT_EQ((Points{{0, 120},
+                    {2, 100},
+                    {3, 140},
+                    {6, 160},
+                    {11, 120},
+                    {12, 100},
+                    {12, 160}}),
             ParsePoints(chunks[kNullEnv]));
 }
 
