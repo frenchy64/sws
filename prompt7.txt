@@ -1,0 +1,21 @@
+see prompt*.txt for context of this branch.
+please add a new feature. create a new set of continuous actions, for example "SWS/BR: Move closest tempo marker to edit cursor relative to earliest selected tempo marker".
+it generalizes a feature we've been working on.
+we let the user select a tempo marker to anchor the operation, moving all inbetween tempo markers as if they were time signature only (but also updating
+bpms for those markers that set tempo).
+
+example behavior (simulated manually):
+initial state: "1 setup anchor.rpp"
+final state: "2 expected behavior selected anchor.rpp"
+
+explanation:
+1. start with "1 setup anchor.rpp", where point 1 is 120bpm, point 2 is 60pm at bar 2 and point 3 is 120bpm at bar 3.
+2. place edit cursor on bar 5
+3. call "SWS/BR: Move closest tempo marker to edit cursor relative to earliest selected tempo marker".
+4. causes point 3 to move to time 12s (now bar 3)
+5. causes point 2 to move to time 4s (now bar 2, new bpm 30bpm)
+6. causes point 1 to move to 60bpm
+result is all relationships between points between the anchor and the target marker are preserved.
+
+create unit tests for this case.
+attempt to refactor the implementation to reuse existing "anchoring" logic, and add the implementation for the new action.
