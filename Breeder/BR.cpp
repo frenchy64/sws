@@ -1165,6 +1165,12 @@ static COMMAND_T g_commandTable[] =
 	{ { DEFACCEL, "SWS/BR: Move closest measure grid line to play cursor" },    "BR_MOVE_M_GRID_TO_PLAY_CUR", MoveGridToEditPlayCursor, NULL, 3},
 	{ { DEFACCEL, "SWS/BR: Move closest left side grid line to edit cursor" },  "BR_MOVE_L_GRID_TO_EDIT_CUR", MoveGridToEditPlayCursor, NULL, 4},
 	{ { DEFACCEL, "SWS/BR: Move closest right side grid line to edit cursor" }, "BR_MOVE_R_GRID_TO_EDIT_CUR", MoveGridToEditPlayCursor, NULL, 5},
+	{ { DEFACCEL, "SWS/BR: Move closest grid line to edit cursor, setting new tempo" },            "BR_MOVE_GRID_TO_EDIT_CUR_SET_TEMPO",   MoveGridToEditPlayCursor, NULL, 10},
+	{ { DEFACCEL, "SWS/BR: Move closest grid line to play cursor, setting new tempo" },            "BR_MOVE_GRID_TO_PLAY_CUR_SET_TEMPO",   MoveGridToEditPlayCursor, NULL, 11},
+	{ { DEFACCEL, "SWS/BR: Move closest measure grid line to edit cursor, setting new tempo" },    "BR_MOVE_M_GRID_TO_EDIT_CUR_SET_TEMPO", MoveGridToEditPlayCursor, NULL, 12},
+	{ { DEFACCEL, "SWS/BR: Move closest measure grid line to play cursor, setting new tempo" },    "BR_MOVE_M_GRID_TO_PLAY_CUR_SET_TEMPO", MoveGridToEditPlayCursor, NULL, 13},
+	{ { DEFACCEL, "SWS/BR: Move closest left side grid line to edit cursor, setting new tempo" },  "BR_MOVE_L_GRID_TO_EDIT_CUR_SET_TEMPO", MoveGridToEditPlayCursor, NULL, 14},
+	{ { DEFACCEL, "SWS/BR: Move closest right side grid line to edit cursor, setting new tempo" }, "BR_MOVE_R_GRID_TO_EDIT_CUR_SET_TEMPO", MoveGridToEditPlayCursor, NULL, 15},
 
 	{ { DEFACCEL, "SWS/BR: Move tempo marker forward 0.1 ms" },                                                               "SWS_BRMOVETEMPOFORWARD01",    MoveTempo, NULL, 1},
 	{ { DEFACCEL, "SWS/BR: Move tempo marker forward 1 ms" },                                                                 "SWS_BRMOVETEMPOFORWARD1",     MoveTempo, NULL, 10},

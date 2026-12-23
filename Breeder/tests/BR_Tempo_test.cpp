@@ -407,7 +407,7 @@ class TempoTest : public testing::Test {
 
 namespace MoveGridToMouseInit_tests {
 
-TEST_F(TempoTest, RegistersFiveContinuousActions) {
+TEST_F(TempoTest, RegistersSevenContinuousActions) {
   std::vector<std::string> ids;
   int nextCmd = 1000;
   ON_CALL(reaper, plugin_register(testing::StrEq("command_id"), testing::_))
@@ -423,7 +423,9 @@ TEST_F(TempoTest, RegistersFiveContinuousActions) {
                        "BR_MOVE_CLOSEST_TEMPO_MOUSE",
                        "BR_MOVE_CLOSEST_TEMPO_MOUSE_RELATIVE",
                        "BR_MOVE_CLOSEST_TEMPO_MOUSE_EDIT_CURSOR",
-                       "BR_MOVE_GRID_TO_MOUSE", "BR_MOVE_M_GRID_TO_MOUSE"));
+                       "BR_MOVE_GRID_TO_MOUSE", "BR_MOVE_M_GRID_TO_MOUSE",
+                       "BR_MOVE_GRID_TO_MOUSE_SET_TEMPO",
+                       "BR_MOVE_M_GRID_TO_MOUSE_SET_TEMPO"));
 }
 
 }  // namespace MoveGridToMouseInit_tests
@@ -459,6 +461,18 @@ TEST_F(MoveGridToEditPlayCursorTest, PlayCursorDoesNotMoveEditCursor) {
   MoveGridToEditPlayCursor(&ct);
   EXPECT_EQ(std::vector<double>({0, 1, 1.8, 4}), Times());
   EXPECT_TRUE(editCursorSets.empty());
+}
+
+TEST_F(MoveGridToEditPlayCursorTest, SetTempoGridMovedMarkerTakesNewTempoWhenNoneFollows) {
+  points[1].shape = SQUARE;  // the anchor before the moved marker is square
+  points[2].partial = 2;  // bar 2 is time signature only, and so is everything after it
+  points[3].partial = 2;
+  cursor = 1.8;
+  COMMAND_T ct = MakeCommand(10);  // move closest grid line to edit cursor, setting new tempo
+  MoveGridToEditPlayCursor(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 1.8, 4}), Times());
+  EXPECT_EQ(0, points[2].partial);
+  EXPECT_NEAR(120.0 * (2.0 - 1.0) / (1.8 - 1.0), points[2].bpm, 1e-6);
 }
 
 }  // namespace MoveGridToEditPlayCursor_tests
@@ -1023,7 +1037,52 @@ TEST_F(MoveGridToMouseTest,
 }
 
 TEST_F(MoveGridToMouseTest,
+       SetTempoGridMovedMarkerTakesNewTempoWhenNoneFollows) {
+  // Bar 2 is time signature only and nothing after it sets tempo. Setting tempo
+  // makes it play at the new tempo of bar 1's segment, so later bars follow it
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {2.0, 90.0, SQUARE, 0.0, false, 2},   // bar 2: time signature only
+  };
+  COMMAND_T ct = MakeCommand(11);  // move closest grid line, setting new tempo
+
+  fakeCursorTime = 2.1;  // grabs bar 2 on its grid line
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 3.1;  // drags bar 2 right
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(2u, points.size());
+  EXPECT_NEAR(3.1, points[1].time, 1e-6);
+  const double newBpm = 120.0 * 2.0 / 3.1;
+  EXPECT_NEAR(newBpm, points[0].bpm, 1e-6);
+  EXPECT_NEAR(newBpm, points[1].bpm, 1e-6);
+  EXPECT_EQ(0, points[1].partial);
+}
+
+TEST_F(MoveGridToMouseTest,
+       SetTempoGridKeepsFollowingMarkerTempoWhenOneFollows) {
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 2},  // bar 2: time signature only
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: sets tempo
+  };
+  COMMAND_T ct = MakeCommand(11);  // move closest grid line, setting new tempo
+
+  fakeCursorTime = 2.1;  // grabs bar 2 on its grid line
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 1.6;  // drags bar 2 left
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(1.6, points[1].time, 1e-6);
+  // Bar 3 is still a tempo marker, so bar 2's tempo is set by the segment up to it
+  EXPECT_NEAR(120.0 * 2.0 / 2.4, points[1].bpm, 1e-6);
+  EXPECT_NEAR(120.0 * 2.0 / 1.6, points[0].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest,
        DraggingLockedMarkerBeforeBar1AndBackCreatesNoNewPoint) {
+
   // "2.4 extra point created.RPP": the arrange is scrolled so negative time is
   // visible. Grabbing bar 2 without moving it must keep bar 2 locked, so
   // dragging before bar 1 and back right moves bar 2 instead of creating a new

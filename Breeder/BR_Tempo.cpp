@@ -134,6 +134,17 @@ static int FindOrCreateTempoAt (BR_Envelope& tempoMap, double position)
 	return tempoMap.ValidateId(id) ? id : CreateTempoPointAt(tempoMap, position);
 }
 
+// "Move closest * grid line, setting new tempo" actions reuse the user codes of their base action, offset by 10
+static int GridActionType (COMMAND_T* ct)
+{
+	return (int)ct->user % 10;
+}
+
+static bool SetsNewTempo (COMMAND_T* ct)
+{
+	return (int)ct->user >= 10;
+}
+
 // Moves point id, which is before anchorId, by timeDiff while anchorId stays in place. Points in between keep their quarter note
 // position relative to the anchor and move as a group playing at a single tempo. The square segment before id is retempoed so
 // the points before id keep their quarter note position. Time signature only points in that segment keep their position within it
@@ -220,7 +231,7 @@ static bool MoveTempoTowardsAnchor (BR_Envelope& tempoMap, int anchorId, int id,
 // Moves point id by timeDiff while anchorId stays in place. Anchor and points in between are treated as time signature only
 // when they don't set tempo: they play at the tempo of the previous marker that sets tempo. Points in between keep their
 // quarter note position relative to the anchor, and those that set tempo take the tempo of the segment after them
-static bool MoveTempoFromAnchor (BR_Envelope& tempoMap, int anchorId, int id, double timeDiff, bool checkEditedPoints)
+static bool MoveTempoFromAnchor (BR_Envelope& tempoMap, int anchorId, int id, double timeDiff, bool checkEditedPoints, bool matchAnchorBpm = false)
 {
 	// Get tempo points
 	double t1, t2, t3;
@@ -264,6 +275,10 @@ static bool MoveTempoFromAnchor (BR_Envelope& tempoMap, int anchorId, int id, do
 	// Calculate new value for anchor
 	if (s1 == SQUARE) Nb1 = b1*(t2-t1) / (Nt2-t1);
 	else              Nb1 = (b1+b2)*(t2-t1) / (Nt2-t1) - Nb2;
+
+	// A moved marker with no tempo-setting marker after it plays at the new tempo of the square segment before it
+	if (matchAnchorBpm && !P3 && s1 == SQUARE)
+		Nb2 = Nb1;
 
 	// Points in between keep their quarter note position relative to the anchor
 	struct MovedPoint { int id; double position; double value; bool setsTempo; };
@@ -357,9 +372,9 @@ static bool MoveTempoFromAnchor (BR_Envelope& tempoMap, int anchorId, int id, do
 }
 
 // Moves point relative to the previous marker that sets tempo
-static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool checkEditedPoints)
+static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool checkEditedPoints, bool matchAnchorBpm = false)
 {
-	return MoveTempoFromAnchor(tempoMap, tempoMap.FindPreviousSetTempo(id), id, timeDiff, checkEditedPoints);
+	return MoveTempoFromAnchor(tempoMap, tempoMap.FindPreviousSetTempo(id), id, timeDiff, checkEditedPoints, matchAnchorBpm);
 }
 
 // Moves the selected tempo markers by timeDiff as a group, keeping their relative positions. The tempo marker before the selection
@@ -623,7 +638,7 @@ bool MoveGridInit (COMMAND_T* ct, bool init)
 	if (init)
 	{
 		const int projgridframe = ConfigVar<int>("projgridframe").value_or(0);
-		if (((int)ct->user == 1 || (int)ct->user == 2) && projgridframe&1) // frames grid line spacing
+		if ((GridActionType(ct) == 1 || GridActionType(ct) == 2) && projgridframe&1) // frames grid line spacing
 		{
 			initSuccessful = false;
 			static bool s_warnUser = true;
@@ -686,7 +701,7 @@ void MoveGridToMouse (COMMAND_T* ct)
 		s_lastPosition = 0;
 
 		// Make sure tempo map already has at least one point created (for some reason it won't work if creating it directly in chunk)
-		if (((int)ct->user == 1 || (int)ct->user == 2) && CountTempoTimeSigMarkers(NULL) == 0) // do it only if moving grid lines
+		if ((GridActionType(ct) == 1 || GridActionType(ct) == 2) && CountTempoTimeSigMarkers(NULL) == 0) // do it only if moving grid lines
 		{
 			InitTempoMap();
 			g_didTempoMapInit = true;
@@ -727,9 +742,9 @@ void MoveGridToMouse (COMMAND_T* ct)
 		bool selectionMove = false;
 
 		// Find closest grid tempo marker
-		if ((int)ct->user == 1 || (int)ct->user == 2)
+		if (GridActionType(ct) == 1 || GridActionType(ct) == 2)
 		{
-			grid = ((int)ct->user == 1) ? (GetClosestGridLine(mousePosition)) : (GetClosestMeasureGridLine(mousePosition));
+			grid = (GridActionType(ct) == 1) ? (GetClosestGridLine(mousePosition)) : (GetClosestMeasureGridLine(mousePosition));
 			targetId = g_moveGridTempoMap->Find(grid, MIN_TEMPO_DIST);
 		}
 		// Find closest tempo marker, or the selected ones which move together as a group
@@ -784,7 +799,7 @@ void MoveGridToMouse (COMMAND_T* ct)
 	const bool moved = (tDiff != 0) && ((s_anchorId >= 0) ?
 		MoveTempoFromAnchor(*g_moveGridTempoMap, s_anchorId, s_lockedId, tDiff, true) :
 		(s_moveSelected) ? MoveSelectedTempo(*g_moveGridTempoMap, tDiff) :
-		MoveTempo(*g_moveGridTempoMap, s_lockedId, tDiff, true));
+		MoveTempo(*g_moveGridTempoMap, s_lockedId, tDiff, true, SetsNewTempo(ct)));
 	if (moved)
 	{
 		if (!g_movedGridOnce)
@@ -807,6 +822,8 @@ void MoveGridToMouseInit ()
 		{ { DEFACCEL, "SWS/BR: Move closest tempo marker to mouse cursor relative to edit cursor (perform until shortcut released)" }, "BR_MOVE_CLOSEST_TEMPO_MOUSE_EDIT_CURSOR", MoveGridToMouse, NULL, 5},
 		{ { DEFACCEL, "SWS/BR: Move closest grid line to mouse cursor (perform until shortcut released)" },         "BR_MOVE_GRID_TO_MOUSE",       MoveGridToMouse, NULL, 1},
 		{ { DEFACCEL, "SWS/BR: Move closest measure grid line to mouse cursor (perform until shortcut released)" }, "BR_MOVE_M_GRID_TO_MOUSE",     MoveGridToMouse, NULL, 2},
+		{ { DEFACCEL, "SWS/BR: Move closest grid line to mouse cursor, setting new tempo (perform until shortcut released)" }, "BR_MOVE_GRID_TO_MOUSE_SET_TEMPO", MoveGridToMouse, NULL, 11},
+		{ { DEFACCEL, "SWS/BR: Move closest measure grid line to mouse cursor, setting new tempo (perform until shortcut released)" }, "BR_MOVE_M_GRID_TO_MOUSE_SET_TEMPO", MoveGridToMouse, NULL, 12},
 		{ {}, LAST_COMMAND}
 	};
 	//!WANT_LOCALIZE_1ST_STRING_END
@@ -822,7 +839,8 @@ void MoveGridToMouseInit ()
 void MoveGridToEditPlayCursor (COMMAND_T* ct)
 {
 	// Find cursor immediately (in case of playback we want the most accurate position)
-	bool doPlayCursor = ((int)ct->user == 1 || (int)ct->user == 3) && IsPlaying(NULL);
+	const int action = GridActionType(ct);
+	bool doPlayCursor = (action == 1 || action == 3) && IsPlaying(NULL);
 	double cursor =  (doPlayCursor) ? (GetPlayPositionEx(NULL)) : (GetCursorPositionEx(NULL));
 
 	PreventUIRefresh(1);
@@ -840,15 +858,15 @@ void MoveGridToEditPlayCursor (COMMAND_T* ct)
 	// Prevent play cursor from jumping
 	ConfigVar<int> seekmodes("seekmodes");
 	const int originalSeekmodes = seekmodes.value_or(0);
-	if ((int)ct->user == 1 || (int)ct->user == 3)
+	if (action == 1 || action == 3)
 		seekmodes.try_set(ClearBit(originalSeekmodes, 5));
 
 	// Find closest grid
 	double grid = 0;
-	if      ((int)ct->user == 0 || (int)ct->user == 1) grid = GetClosestGridLine(cursor);
-	else if ((int)ct->user == 2 || (int)ct->user == 3) grid = GetClosestMeasureGridLine(cursor);
-	else if ((int)ct->user == 4)                       grid = GetClosestLeftSideGridLine(cursor);
-	else                                               grid = GetClosestRightSideGridLine(cursor);
+	if      (action == 0 || action == 1) grid = GetClosestGridLine(cursor);
+	else if (action == 2 || action == 3) grid = GetClosestMeasureGridLine(cursor);
+	else if (action == 4)                grid = GetClosestLeftSideGridLine(cursor);
+	else                                 grid = GetClosestRightSideGridLine(cursor);
 	int targetId = tempoMap.Find(grid, MIN_TEMPO_DIST);
 
 	// No tempo marker on grid, create it
@@ -867,7 +885,7 @@ void MoveGridToEditPlayCursor (COMMAND_T* ct)
 	bool success = false;
 	if (tDiff != 0)
 	{
-		if (MoveTempo(tempoMap, targetId, tDiff, true))
+		if (MoveTempo(tempoMap, targetId, tDiff, true, SetsNewTempo(ct)))
 		{
 			InsertStretchMarkerInAllItems(grid, true);
 			if (tempoMap.Commit())
