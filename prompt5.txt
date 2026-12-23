@@ -1,0 +1,11 @@
+see prompt*.txt files for prompt history and context.
+now we have fixed the original issue, here is an edge case to fix and consider.
+see "2.4 extra point created.RPP".
+reproduction:
+1. start with "1 setup.RPP"
+2. hover cursor over bar 2 (point 2).
+3. start "SWS/BR: Move closest grid line to mouse cursor (perform until shortcut released)" action.
+4. drag mouse to the left to before bar 1
+5. when dragging back to the right, a new point is created between the original two leftmost points.
+correct behavior should be to not create a new point and instead move the middle point back over to the right.
+create a unit test and the a fix for the implementation.
