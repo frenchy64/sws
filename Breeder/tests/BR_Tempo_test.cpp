@@ -1114,4 +1114,29 @@ TEST_F(MoveGridToMouseTest,
   EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
 }
 
+TEST_F(MoveGridToMouseTest,
+       DraggingTempoMarkerRelativeToTimeSigOnlyAnchorMakesAnchorSetTempo) {
+  // Bar 2 is a time signature only marker and the earliest selected marker, so
+  // it anchors the move
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},
+      {2.0, 60.0, SQUARE, 0.0, true,
+       2},  // time signature only anchor (stored bpm ignored)
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // dragged
+  };
+  COMMAND_T ct = MakeCommand(3);
+
+  fakeCursorTime = 6.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 12.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(2.0, points[1].time, 1e-6);
+  EXPECT_NEAR(48.0, points[1].bpm, 1e-6);
+  EXPECT_EQ(0, points[1].partial & 2);
+  EXPECT_NEAR(12.0, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+}
+
 }  // namespace MoveGridToMouse_tests
