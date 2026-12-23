@@ -31,6 +31,9 @@
 * Commands: Tempo continuous actions                                          *
 ******************************************************************************/
 void MoveGridToMouseInit ();
+// Exposed for unit tests. MoveGridInit(ct, false) ends the action and releases the cached tempo map.
+bool MoveGridInit (COMMAND_T*, bool init);
+void MoveGridToMouse (COMMAND_T*);
 
 /******************************************************************************
 * Commands: Tempo                                                             *

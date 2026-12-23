@@ -276,7 +276,7 @@ static bool         g_movedGridOnce          = false;
 static bool         g_didTempoMapInit        = false;
 static bool         g_insertedStretchMarkers = false;
 
-static bool MoveGridInit (COMMAND_T* ct, bool init)
+bool MoveGridInit (COMMAND_T* ct, bool init)
 {
 	static int s_editCursorUndo = 0;
 
@@ -332,7 +332,7 @@ static HCURSOR MoveGridCursor (COMMAND_T* ct, int window)
 		return NULL;
 }
 
-static void MoveGridToMouse (COMMAND_T* ct)
+void MoveGridToMouse (COMMAND_T* ct)
 {
 	static int    s_lockedId = -1;
 	static double s_lastPosition = 0;

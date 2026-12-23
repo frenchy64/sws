@@ -33,6 +33,7 @@ struct FakePoint {
   int shape;
   double bezier;
   bool selected;
+  int partial = 0;  // chunk flags word; bit 1 (&2) set = marker does not set tempo
 };
 
 COMMAND_T MakeCommand(int user) {
@@ -54,6 +55,36 @@ BOOL FakeShellExecute(HWND, const char*, const char* url, const char*,
   return TRUE;
 }
 void FakeRefreshToolbar(int) {}
+
+// Arrange geometry for the mouse tests: 100 px per second, starting at 0.
+const double kArrangeZoom = 100.0;
+HWND const kArrangeWnd = reinterpret_cast<HWND>(0x2000);
+const int kMainArrangeId = 0x3E8;  // WndControlIDs::main_arrange
+double fakeCursorTime = 0;
+HWND FakeMouseGetDlgItem(HWND, int id) {
+  return id == kMainArrangeId ? kArrangeWnd : nullptr;
+}
+HWND FakeMouseGetParent(HWND) { return nullptr; }
+void FakeMouseGetCursorPos(POINT* pt) {
+  pt->x = static_cast<LONG>(std::lround(fakeCursorTime * kArrangeZoom));
+  pt->y = 100;
+}
+void FakeMouseScreenToClient(HWND, POINT*) {}
+bool FakeMouseGetWindowRect(HWND, RECT* r) {
+  *r = RECT{0, 0, 2000, 1000};
+  return true;
+}
+void FakeMouseGetClientRect(HWND, RECT* r) { *r = RECT{0, 0, 2000, 1000}; }
+HWND FakeMouseWindowFromPoint(POINT) { return kArrangeWnd; }
+BOOL FakeMouseCoolSBGetScrollInfo(HWND, int, LPSCROLLINFO si) {
+  if (si) si->nPos = si->nPage = 0;
+  return TRUE;
+}
+void FakeGetSetArrangeView2(ReaProject*, bool, int, int, double* start,
+                            double* end) {
+  if (start) *start = 0;
+  if (end) *end = 2000 / kArrangeZoom;
+}
 DWORD FakeTempoGetPrivateProfileString(const char*, const char*,
                                        const char* def, char* ret, int retsize,
                                        const char*) {
@@ -318,8 +349,8 @@ class TempoTest : public testing::Test {
     char line[256];
     for (const FakePoint& p : points) {
       std::snprintf(line, sizeof(line),
-                    "PT %.12f %.10f %d 0 %d 0 %.8f \"\" 0 0\n", p.time, p.bpm,
-                    p.shape, p.selected ? 1 : 0, p.bezier);
+                    "PT %.12f %.10f %d 0 %d %d %.8f \"\" 0 0\n", p.time, p.bpm,
+                    p.shape, p.selected ? 1 : 0, p.partial, p.bezier);
       chunk += line;
     }
     return chunk + ">";
@@ -336,8 +367,8 @@ class TempoTest : public testing::Test {
       start = end + 1;
       FakePoint p{};
       int shape = 0, flags = 0;
-      if (std::sscanf(line.c_str(), "PT %lf %lf %d %*d %d %*d %lf", &p.time,
-                      &p.bpm, &shape, &flags, &p.bezier) == 5) {
+      if (std::sscanf(line.c_str(), "PT %lf %lf %d %*d %d %d %lf", &p.time,
+                      &p.bpm, &shape, &flags, &p.partial, &p.bezier) == 6) {
         p.shape = shape;
         p.selected = (flags & 1) == 1;
         parsed.push_back(p);
@@ -730,3 +761,87 @@ TEST_F(OpenTempoWikiTest, OpensTheSwsTempoWikiPage) {
 }
 
 }  // namespace OpenTempoWiki_tests
+
+namespace MoveGridToMouse_tests {
+
+// Drives MoveGridToMouse through a fake arrange window where the cursor's time
+// is fakeCursorTime.
+class MoveGridToMouseTest : public TempoTest {
+ protected:
+  void SetUp() override {
+    TempoTest::SetUp();
+    ON_CALL(reaper, GetHZoomLevel()).WillByDefault(testing::Return(kArrangeZoom));
+
+    savedGetCursorPos = GetCursorPos;
+    savedGetDlgItem = GetDlgItem;
+    savedGetParent = GetParent;
+    savedGetWindowRect = GetWindowRect;
+    savedGetClientRect = GetClientRect;
+    savedScreenToClient = ScreenToClient;
+    savedWindowFromPoint = WindowFromPoint;
+    savedCoolSBGetScrollInfo = CoolSB_GetScrollInfo;
+    savedGetSetArrangeView2 = GetSet_ArrangeView2;
+
+    GetCursorPos = &FakeMouseGetCursorPos;
+    GetDlgItem = &FakeMouseGetDlgItem;
+    GetParent = &FakeMouseGetParent;
+    GetWindowRect = &FakeMouseGetWindowRect;
+    GetClientRect = &FakeMouseGetClientRect;
+    ScreenToClient = &FakeMouseScreenToClient;
+    WindowFromPoint = &FakeMouseWindowFromPoint;
+    CoolSB_GetScrollInfo = &FakeMouseCoolSBGetScrollInfo;
+    GetSet_ArrangeView2 = &FakeGetSetArrangeView2;
+    fakeCursorTime = 0;
+  }
+
+  void TearDown() override {
+    COMMAND_T ct = MakeCommand(1);
+    MoveGridInit(&ct, false);  // release the tempo map cached between calls
+
+    GetCursorPos = savedGetCursorPos;
+    GetDlgItem = savedGetDlgItem;
+    GetParent = savedGetParent;
+    GetWindowRect = savedGetWindowRect;
+    GetClientRect = savedGetClientRect;
+    ScreenToClient = savedScreenToClient;
+    WindowFromPoint = savedWindowFromPoint;
+    CoolSB_GetScrollInfo = savedCoolSBGetScrollInfo;
+    GetSet_ArrangeView2 = savedGetSetArrangeView2;
+    TempoTest::TearDown();
+  }
+
+  decltype(GetCursorPos) savedGetCursorPos = nullptr;
+  decltype(GetDlgItem) savedGetDlgItem = nullptr;
+  decltype(GetParent) savedGetParent = nullptr;
+  decltype(GetWindowRect) savedGetWindowRect = nullptr;
+  decltype(GetClientRect) savedGetClientRect = nullptr;
+  decltype(ScreenToClient) savedScreenToClient = nullptr;
+  decltype(WindowFromPoint) savedWindowFromPoint = nullptr;
+  decltype(CoolSB_GetScrollInfo) savedCoolSBGetScrollInfo = nullptr;
+  decltype(GetSet_ArrangeView2) savedGetSetArrangeView2 = nullptr;
+};
+
+TEST_F(MoveGridToMouseTest,
+       DraggingGridOnTempoMarkerChangesTempoBeforeTimeSigOnlyMarker) {
+  // Bar 2 is time signature only, so the tempo of bar 3's segment comes from bar 1
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {2.0, 120.0, LINEAR, 0.0, false, 2},  // bar 2: time signature only
+      {4.0, 120.0, LINEAR, 0.0, false, 0},  // bar 3: sets tempo
+  };
+  COMMAND_T ct = MakeCommand(1);  // move closest grid line
+
+  fakeCursorTime = 4.1;  // grabs bar 3 at grid line 4.0
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 8.1;  // drags bar 3 to about double its position
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(8.1, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0 * 4.0 / 8.1, points[0].bpm, 1e-6);
+  EXPECT_DOUBLE_EQ(2.0, points[1].time);
+  EXPECT_DOUBLE_EQ(120.0, points[1].bpm);
+  EXPECT_DOUBLE_EQ(120.0, points[2].bpm);
+}
+
+}  // namespace MoveGridToMouse_tests
