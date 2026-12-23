@@ -1094,4 +1094,24 @@ TEST_F(MoveGridToMouseTest,
   EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
 }
 
+TEST_F(MoveGridToMouseTest,
+       RelativeDraggingWithoutSelectedAnchorFallsBackToClosestMarker) {
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 1},
+      {2.0, 60.0, SQUARE, 0.0, false, 1},
+      {6.0, 120.0, SQUARE, 0.0, false, 1},
+  };
+  COMMAND_T ct = MakeCommand(
+      3);  // closest tempo marker relative to anchor, but nothing selected
+
+  fakeCursorTime = 6.0;  // grabs bar 3
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 12.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(12.0, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+}
+
 }  // namespace MoveGridToMouse_tests

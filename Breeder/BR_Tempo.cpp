@@ -458,13 +458,8 @@ void MoveGridToMouse (COMMAND_T* ct)
 			return;
 		}
 
-		// Relative to the earliest selected tempo marker, which stays in place
+		// Relative to the earliest selected tempo marker, which stays in place. Without one, fall back to moving the closest tempo marker
 		s_anchorId = ((int)ct->user == 3) ? (FindEarliestSelectedTempo(*g_moveGridTempoMap)) : (-1);
-		if ((int)ct->user == 3 && s_anchorId < 0)
-		{
-			ContinuousActionStopAll();
-			return;
-		}
 	}
 
 	// Mouse outside the arrange (e.g. over the TCP): hold the marker until the mouse comes back
@@ -492,7 +487,7 @@ void MoveGridToMouse (COMMAND_T* ct)
 			if (!g_moveGridTempoMap->ValidateId(targetId))
 				return;
 			// Markers before the anchor can't be moved relative to it
-			if ((int)ct->user == 3 && targetId <= s_anchorId)
+			if (s_anchorId >= 0 && targetId <= s_anchorId)
 				return;
 			g_moveGridTempoMap->GetPoint(targetId, &grid, NULL, NULL, NULL);
 		}
@@ -521,7 +516,7 @@ void MoveGridToMouse (COMMAND_T* ct)
 
 	// Move locked marker to the mouse and commit changes
 	const double tDiff = mousePosition - s_lastPosition;
-	const bool moved = (tDiff != 0) && (((int)ct->user == 3) ?
+	const bool moved = (tDiff != 0) && ((s_anchorId >= 0) ?
 		MoveTempoFromAnchor(*g_moveGridTempoMap, s_anchorId, s_lockedId, tDiff, true) :
 		MoveTempo(*g_moveGridTempoMap, s_lockedId, tDiff, true));
 	if (moved)
