@@ -110,6 +110,7 @@ public:
 	int FindPrevious (double position);                      // assumes they are not sorted unless Sort() is used afterwards,
 	int FindClosest (double position);                       // note that caller needs to check if returned id exists
 	bool IsSetTempo (int id);                                // tempo map only: false for markers that only set time signature
+	bool SetSetsTempo (int id, bool setsTempo);              // tempo map only: changes the flag returned by IsSetTempo
 	int FindPreviousSetTempo (int id);                       // previous/next marker that sets tempo, -1 if none
 	int FindNextSetTempo (int id);
 

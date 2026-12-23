@@ -512,6 +512,29 @@ TEST_F(MoveTempoTest, ClosestModeSkipsTimeSigOnlyMarkerWhenMovingToCursor) {
   EXPECT_EQ(std::vector<double>({8.0}), editCursorSets);
 }
 
+TEST_F(MoveTempoTest, ClosestModeMakesMovedTimeSigOnlyMarkerSetTempo) {
+  // "2.2 move time sig problem.RPP": moving bar 2 (time signature only) to 2.5s
+  // slows bar 1 to 96 BPM and bar 2 must take over the tempo of its segment
+  // (flag 2 cleared), so bar 3 stays at 4 s / 8 quarter notes
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 1},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 3},  // bar 2: time signature only
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: sets tempo
+  };
+  cursor = 2.5;
+  COMMAND_T ct = MakeCommand(3);
+  MoveTempo(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(96.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(2.5, points[1].time, 1e-6);
+  EXPECT_EQ(1, points[1].partial);  // keeps time signature, now sets tempo
+  EXPECT_NEAR(160.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(4.0, points[2].time, 1e-6);
+  EXPECT_DOUBLE_EQ(120.0, points[2].bpm);
+  EXPECT_EQ(std::vector<double>({2.5}), editCursorSets);
+}
+
 }  // namespace MoveTempo_tests
 
 namespace DeleteTempo_tests {

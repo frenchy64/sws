@@ -72,11 +72,15 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 
 	if (id == 0 || timeDiff == 0 || !tempoMap.GetPoint(id, &t2, &b2, &s2, NULL))
 		return false;
+	const bool setsTempo = tempoMap.IsSetTempo(id);
 
 	// Neighbours are the markers that set tempo, so time signature only markers are skipped
 	int id1 = tempoMap.FindPreviousSetTempo(id);
 	if (!tempoMap.GetPoint(id1, &t1, &b1, &s1, NULL))
 		return false;
+	// Time signature only markers play at the tempo of the previous marker, their stored bpm is ignored
+	if (!setsTempo)
+		b2 = b1;
 	int id3 = tempoMap.FindNextSetTempo(id);
 	bool P3 = tempoMap.GetPoint(id3, &t3, &b3, NULL, NULL);
 	double Nt2 = t2 + timeDiff;
@@ -144,8 +148,10 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 	// Set previous point
 	tempoMap.SetPoint(id1, NULL, &Nb1, NULL, NULL);
 
-	// Set current point
+	// Set current point (a time signature only marker that gets moved takes the tempo of its segment)
 	tempoMap.SetPoint(id, &Nt2, &Nb2, NULL, NULL);
+	if (!setsTempo)
+		tempoMap.SetSetsTempo(id, true);
 
 	// Time signature only markers in the changed square segments (must use the old t1/t2/b1/b2 values)
 	if (s1 == SQUARE)

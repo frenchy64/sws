@@ -627,6 +627,18 @@ bool BR_Envelope::IsSetTempo (int id)
 	return this->ValidateId(id) && !GetBit(m_points[id].partial, 1);
 }
 
+bool BR_Envelope::SetSetsTempo (int id, bool setsTempo)
+{
+	if (this->ValidateId(id) && m_tempoMap)
+	{
+		m_points[id].partial = SetBit(m_points[id].partial, 1, !setsTempo);
+		m_update       = true;
+		m_pointsEdited = true;
+		return true;
+	}
+	return false;
+}
+
 int BR_Envelope::FindPreviousSetTempo (int id)
 {
 	for (int i = id - 1; this->ValidateId(i); --i)
