@@ -490,6 +490,28 @@ TEST_F(MoveTempoTest, ClosestModeMovesNearestMarkerToCursor) {
   EXPECT_EQ(std::vector<double>({1.8}), editCursorSets);
 }
 
+TEST_F(MoveTempoTest, ClosestModeSkipsTimeSigOnlyMarkerWhenMovingToCursor) {
+  // "1 setup.RPP" layout: bar 2 is time signature only, so bar 1 sets the tempo
+  // of the segment before bar 3
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 1},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 3},  // bar 2: time signature only
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: sets tempo
+  };
+  cursor = 8.0;  // bar 5 at 120 BPM
+  COMMAND_T ct = MakeCommand(3);
+  MoveTempo(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(60.0, points[0].bpm, 1e-6);
+  // Bar 2 keeps its bar position (4 quarter notes = 4 s at 60 BPM), as in "2.1 problem.RPP"
+  EXPECT_NEAR(4.0, points[1].time, 1e-6);
+  EXPECT_NEAR(60.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(8.0, points[2].time, 1e-6);
+  EXPECT_DOUBLE_EQ(120.0, points[2].bpm);
+  EXPECT_EQ(std::vector<double>({8.0}), editCursorSets);
+}
+
 }  // namespace MoveTempo_tests
 
 namespace DeleteTempo_tests {
@@ -840,8 +862,10 @@ TEST_F(MoveGridToMouseTest,
   ASSERT_EQ(3u, points.size());
   EXPECT_NEAR(8.1, points[2].time, 1e-6);
   EXPECT_NEAR(120.0 * 4.0 / 8.1, points[0].bpm, 1e-6);
-  EXPECT_DOUBLE_EQ(2.0, points[1].time);
-  EXPECT_DOUBLE_EQ(120.0, points[1].bpm);
+  // Bar 2 keeps its 4 quarter notes, so it moves with the new bar 1 tempo
+  const double bar1Bpm = 120.0 * 4.0 / 8.1;
+  EXPECT_NEAR(4.0 * 60.0 / bar1Bpm, points[1].time, 1e-6);
+  EXPECT_NEAR(bar1Bpm, points[1].bpm, 1e-6);
   EXPECT_DOUBLE_EQ(120.0, points[2].bpm);
 }
 

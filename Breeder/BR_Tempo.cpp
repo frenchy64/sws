@@ -50,6 +50,19 @@ static HWND g_tempoShapeWnd = NULL;
 /******************************************************************************
 * Misc                                                                        *
 ******************************************************************************/
+// Time signature only markers keep their bar position (quarter note count) when the square segment before them changes
+static void KeepBarPosition (BR_Envelope& tempoMap, int fromId, int toId, double t0, double b0, double Nt0, double Nb0)
+{
+	for (int k = fromId; k < toId; ++k)
+	{
+		double t;
+		if (!tempoMap.GetPoint(k, &t, NULL, NULL, NULL))
+			break;
+		double Nt = Nt0 + (b0 / Nb0) * (t - t0);
+		tempoMap.SetPoint(k, &Nt, &Nb0, NULL, NULL);
+	}
+}
+
 static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool checkEditedPoints)
 {
 	// Get tempo points
@@ -64,7 +77,8 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 	int id1 = tempoMap.FindPreviousSetTempo(id);
 	if (!tempoMap.GetPoint(id1, &t1, &b1, &s1, NULL))
 		return false;
-	bool P3 = tempoMap.GetPoint(tempoMap.FindNextSetTempo(id), &t3, &b3, NULL, NULL);
+	int id3 = tempoMap.FindNextSetTempo(id);
+	bool P3 = tempoMap.GetPoint(id3, &t3, &b3, NULL, NULL);
 	double Nt2 = t2 + timeDiff;
 
 	// Calculate new value for current point
@@ -132,6 +146,12 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 
 	// Set current point
 	tempoMap.SetPoint(id, &Nt2, &Nb2, NULL, NULL);
+
+	// Time signature only markers in the changed square segments (must use the old t1/t2/b1/b2 values)
+	if (s1 == SQUARE)
+		KeepBarPosition(tempoMap, id1 + 1, id, t1, b1, t1, Nb1);
+	if (s2 == SQUARE)
+		KeepBarPosition(tempoMap, id + 1, (id3 == -1) ? tempoMap.CountPoints() : id3, t2, b2, Nt2, Nb2);
 
 	return true;
 }
