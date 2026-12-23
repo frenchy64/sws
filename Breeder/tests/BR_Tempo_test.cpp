@@ -407,7 +407,7 @@ class TempoTest : public testing::Test {
 
 namespace MoveGridToMouseInit_tests {
 
-TEST_F(TempoTest, RegistersFourContinuousActions) {
+TEST_F(TempoTest, RegistersFiveContinuousActions) {
   std::vector<std::string> ids;
   int nextCmd = 1000;
   ON_CALL(reaper, plugin_register(testing::StrEq("command_id"), testing::_))
@@ -419,10 +419,11 @@ TEST_F(TempoTest, RegistersFourContinuousActions) {
       .WillByDefault(testing::Return(1));
 
   MoveGridToMouseInit();
-  EXPECT_THAT(ids, testing::ElementsAre("BR_MOVE_CLOSEST_TEMPO_MOUSE",
-                                        "BR_MOVE_CLOSEST_TEMPO_MOUSE_RELATIVE",
-                                        "BR_MOVE_GRID_TO_MOUSE",
-                                        "BR_MOVE_M_GRID_TO_MOUSE"));
+  EXPECT_THAT(ids, testing::ElementsAre(
+                       "BR_MOVE_CLOSEST_TEMPO_MOUSE",
+                       "BR_MOVE_CLOSEST_TEMPO_MOUSE_RELATIVE",
+                       "BR_MOVE_CLOSEST_TEMPO_MOUSE_EDIT_CURSOR",
+                       "BR_MOVE_GRID_TO_MOUSE", "BR_MOVE_M_GRID_TO_MOUSE"));
 }
 
 }  // namespace MoveGridToMouseInit_tests
@@ -1112,6 +1113,78 @@ TEST_F(MoveGridToMouseTest,
   ASSERT_EQ(3u, points.size());
   EXPECT_NEAR(12.0, points[2].time, 1e-6);
   EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest,
+       DraggingTempoMarkerRelativeToEditCursorAnchorOnMarkerMovesItsSegments) {
+  // Edit cursor is on bar 2, so bar 2 anchors the move and bar 3 is dragged
+  // from 6 s to 12 s
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {2.0, 60.0, SQUARE, 0.0, false, 0},   // bar 2: anchor
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: dragged
+  };
+  cursor = 2.0;
+  COMMAND_T ct =
+      MakeCommand(5);  // closest tempo marker relative to edit cursor
+
+  fakeCursorTime = 6.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 12.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(120.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(2.0, points[1].time, 1e-6);
+  EXPECT_NEAR(24.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(12.0, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest,
+       DraggingTempoMarkerRelativeToEditCursorCreatesAnchorWithoutMarker) {
+  // No marker on the edit cursor at 2 s, so one is created there and bar 2 is
+  // dragged from 4 s to 8 s. The new anchor plays at bar 1's tempo and takes
+  // the tempo of its segment once it moves
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 2: dragged
+  };
+  cursor = 2.0;
+  COMMAND_T ct = MakeCommand(5);
+
+  fakeCursorTime = 4.0;
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 8.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(2.0, points[1].time, 1e-6);
+  EXPECT_NEAR(40.0, points[1].bpm, 1e-6);
+  EXPECT_EQ(0, points[1].partial & 2);
+  EXPECT_NEAR(8.0, points[2].time, 1e-6);
+  EXPECT_NEAR(120.0, points[2].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest, RelativeToEditCursorIgnoresMarkersBeforeAnchor) {
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},
+      {2.0, 120.0, SQUARE, 0.0, false, 0},
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // anchor on edit cursor
+  };
+  cursor = 4.0;
+  COMMAND_T ct = MakeCommand(5);
+
+  fakeCursorTime = 2.0;  // grabs bar 2, which is before the anchor
+  MoveGridToMouse(&ct);
+  fakeCursorTime =
+      2.5;  // still closest to bar 2, which can't move before the anchor
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(2.0, points[1].time, 1e-6);
+  EXPECT_NEAR(120.0, points[1].bpm, 1e-6);
+  EXPECT_NEAR(4.0, points[2].time, 1e-6);
 }
 
 TEST_F(MoveGridToMouseTest,

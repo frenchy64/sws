@@ -101,6 +101,22 @@ static int FindEarliestSelectedTempo (BR_Envelope& tempoMap, bool allowTimeSigOn
 	return earliestId;
 }
 
+// Creates a time signature only marker at position. It takes its shape from the previous marker that sets tempo. Returns -1 on failure
+static int CreateTempoPointAt (BR_Envelope& tempoMap, double position)
+{
+	const int prevId = tempoMap.FindPrevious(position);
+	const int shapeId = tempoMap.IsSetTempo(prevId) ? prevId : tempoMap.FindPreviousSetTempo(prevId);
+	int shape = 0; tempoMap.GetPoint(shapeId, NULL, NULL, &shape, NULL);
+	return tempoMap.CreatePoint(prevId+1, position, tempoMap.ValueAtPosition(position), shape, 0, false) ? (prevId+1) : (-1);
+}
+
+// Id of the tempo marker at position, or a new time signature only marker created there. Returns -1 on failure
+static int FindOrCreateTempoAt (BR_Envelope& tempoMap, double position)
+{
+	const int id = tempoMap.Find(position, MIN_TEMPO_DIST);
+	return tempoMap.ValidateId(id) ? id : CreateTempoPointAt(tempoMap, position);
+}
+
 // Moves point id by timeDiff while anchorId stays in place. Anchor and points in between are treated as time signature only
 // when they don't set tempo: they play at the tempo of the previous marker that sets tempo. Points in between keep their
 // quarter note position relative to the anchor, and those that set tempo take the tempo of the segment after them
@@ -469,6 +485,17 @@ void MoveGridToMouse (COMMAND_T* ct)
 
 		// Relative to the earliest selected tempo marker, which stays in place. Without one, fall back to moving the closest tempo marker
 		s_anchorId = ((int)ct->user == 3) ? (FindEarliestSelectedTempo(*g_moveGridTempoMap, true)) : (-1);
+
+		// Relative to the edit cursor: the tempo marker on it (created if missing) stays in place
+		if ((int)ct->user == 5)
+		{
+			s_anchorId = FindOrCreateTempoAt(*g_moveGridTempoMap, GetCursorPositionEx(NULL));
+			if (s_anchorId < 0)
+			{
+				ContinuousActionStopAll();
+				return;
+			}
+		}
 	}
 
 	// Mouse outside the arrange (e.g. over the TCP): hold the marker until the mouse comes back
@@ -504,12 +531,9 @@ void MoveGridToMouse (COMMAND_T* ct)
 		// No tempo marker on grid, create it (skip if moving closest tempo marker)
 		if (!g_moveGridTempoMap->ValidateId(targetId))
 		{
-			int prevId = g_moveGridTempoMap->FindPrevious(grid);
-			// New marker takes its shape from the previous marker that sets tempo
-			int anchorId = g_moveGridTempoMap->IsSetTempo(prevId) ? prevId : g_moveGridTempoMap->FindPreviousSetTempo(prevId);
-			int shape = 0; g_moveGridTempoMap->GetPoint(anchorId, NULL, NULL, &shape, NULL);
-			if (g_moveGridTempoMap->CreatePoint(prevId+1, grid, g_moveGridTempoMap->ValueAtPosition(grid), shape, 0, false))
-			targetId = prevId + 1;
+			const int createdId = CreateTempoPointAt(*g_moveGridTempoMap, grid);
+			if (createdId >= 0)
+				targetId = createdId;
 		}
 
 		// Can't move first tempo marker so ignore this move action and wait for valid mouse position
@@ -547,6 +571,7 @@ void MoveGridToMouseInit ()
 	{
 		{ { DEFACCEL, "SWS/BR: Move closest tempo marker to mouse cursor (perform until shortcut released)" },      "BR_MOVE_CLOSEST_TEMPO_MOUSE", MoveGridToMouse, NULL, 0},
 		{ { DEFACCEL, "SWS/BR: Move closest tempo marker to mouse cursor relative to earliest selected tempo marker (perform until shortcut released)" }, "BR_MOVE_CLOSEST_TEMPO_MOUSE_RELATIVE", MoveGridToMouse, NULL, 3},
+		{ { DEFACCEL, "SWS/BR: Move closest tempo marker to mouse cursor relative to edit cursor (perform until shortcut released)" }, "BR_MOVE_CLOSEST_TEMPO_MOUSE_EDIT_CURSOR", MoveGridToMouse, NULL, 5},
 		{ { DEFACCEL, "SWS/BR: Move closest grid line to mouse cursor (perform until shortcut released)" },         "BR_MOVE_GRID_TO_MOUSE",       MoveGridToMouse, NULL, 1},
 		{ { DEFACCEL, "SWS/BR: Move closest measure grid line to mouse cursor (perform until shortcut released)" }, "BR_MOVE_M_GRID_TO_MOUSE",     MoveGridToMouse, NULL, 2},
 		{ {}, LAST_COMMAND}
