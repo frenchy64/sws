@@ -770,7 +770,8 @@ class MoveGridToMouseTest : public TempoTest {
  protected:
   void SetUp() override {
     TempoTest::SetUp();
-    ON_CALL(reaper, GetHZoomLevel()).WillByDefault(testing::Return(kArrangeZoom));
+    ON_CALL(reaper, GetHZoomLevel())
+        .WillByDefault(testing::Return(kArrangeZoom));
 
     savedGetCursorPos = GetCursorPos;
     savedGetDlgItem = GetDlgItem;

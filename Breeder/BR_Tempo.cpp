@@ -60,8 +60,11 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 	if (id == 0 || timeDiff == 0 || !tempoMap.GetPoint(id, &t2, &b2, &s2, NULL))
 		return false;
 
-	tempoMap.GetPoint(id-1, &t1, &b1, &s1, NULL);
-	bool P3 = tempoMap.GetPoint(id+1, &t3, &b3, NULL, NULL);
+	// Neighbours are the markers that set tempo, so time signature only markers are skipped
+	int id1 = tempoMap.FindPreviousSetTempo(id);
+	if (!tempoMap.GetPoint(id1, &t1, &b1, &s1, NULL))
+		return false;
+	bool P3 = tempoMap.GetPoint(tempoMap.FindNextSetTempo(id), &t3, &b3, NULL, NULL);
 	double Nt2 = t2 + timeDiff;
 
 	// Calculate new value for current point
@@ -87,11 +90,11 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 		if ((Nt2-t1) < MIN_TEMPO_DIST || (t3 - Nt2) < MIN_TEMPO_DIST)         return false;
 	}
 
-	// Go through points backwards and get new values for linear points (if needed)
-	vector<double> prevBpm;
+	// Go through previous tempo markers backwards and get new values for linear points (if needed)
+	vector<pair<int, double>> prevBpm;
 	bool possible = true;
 	int direction = 1;
-	for (int i = id - 2; i >= 0; --i)
+	for (int i = tempoMap.FindPreviousSetTempo(id1); i >= 0; i = tempoMap.FindPreviousSetTempo(i))
 	{
 		double b; int s;
 		if (!tempoMap.GetPoint(i, NULL, &b, &s, NULL) || s == SQUARE)
@@ -102,7 +105,7 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 			if (checkEditedPoints)
 			{
 				if (newBpm <= MAX_BPM && newBpm >= MIN_BPM)
-					prevBpm.push_back(newBpm);
+					prevBpm.push_back({i, newBpm});
 				else
 				{
 					possible = false;
@@ -111,7 +114,7 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 			}
 			else
 			{
-				prevBpm.push_back(newBpm);
+				prevBpm.push_back({i, newBpm});
 			}
 		}
 		direction *= -1;
@@ -120,12 +123,12 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 	if (checkEditedPoints && !possible)
 		return false;
 
-	// Set points before previous (if needed)
+	// Set tempo markers before previous (if needed)
 	for (size_t i = 0; i < prevBpm.size(); ++i)
-		tempoMap.SetPoint(id-2-i, NULL, &prevBpm[i], NULL, NULL);
+		tempoMap.SetPoint(prevBpm[i].first, NULL, &prevBpm[i].second, NULL, NULL);
 
 	// Set previous point
-	tempoMap.SetPoint(id-1, NULL, &Nb1, NULL, NULL);
+	tempoMap.SetPoint(id1, NULL, &Nb1, NULL, NULL);
 
 	// Set current point
 	tempoMap.SetPoint(id, &Nt2, &Nb2, NULL, NULL);
@@ -399,7 +402,9 @@ void MoveGridToMouse (COMMAND_T* ct)
 			if (!g_moveGridTempoMap->ValidateId(targetId))
 			{
 				int prevId = g_moveGridTempoMap->FindPrevious(grid);
-				int shape; g_moveGridTempoMap->GetPoint(prevId, NULL, NULL, &shape, NULL);
+				// New marker takes its shape from the previous marker that sets tempo
+				int anchorId = g_moveGridTempoMap->IsSetTempo(prevId) ? prevId : g_moveGridTempoMap->FindPreviousSetTempo(prevId);
+				int shape = 0; g_moveGridTempoMap->GetPoint(anchorId, NULL, NULL, &shape, NULL);
 				if (g_moveGridTempoMap->CreatePoint(prevId+1, grid, g_moveGridTempoMap->ValueAtPosition(grid), shape, 0, false))
 				targetId = prevId + 1;
 			}

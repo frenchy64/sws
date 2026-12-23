@@ -619,6 +619,34 @@ int BR_Envelope::FindPrevious (double position)
 	return this->FindPrevious(position, m_takeEnvOffset);
 }
 
+bool BR_Envelope::IsSetTempo (int id)
+{
+	if (!m_tempoMap)
+		return true;
+	// Flags bit 1 (&2) in GetSetTempoTimeSigMarkerFlag: marker does not set tempo
+	return this->ValidateId(id) && !GetBit(m_points[id].partial, 1);
+}
+
+int BR_Envelope::FindPreviousSetTempo (int id)
+{
+	for (int i = id - 1; this->ValidateId(i); --i)
+	{
+		if (this->IsSetTempo(i))
+			return i;
+	}
+	return -1;
+}
+
+int BR_Envelope::FindNextSetTempo (int id)
+{
+	for (int i = id + 1; this->ValidateId(i); ++i)
+	{
+		if (this->IsSetTempo(i))
+			return i;
+	}
+	return -1;
+}
+
 int BR_Envelope::FindClosest (double position)
 {
 	int prevId = this->FindPrevious(position, m_takeEnvOffset);

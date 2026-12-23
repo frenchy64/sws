@@ -109,6 +109,9 @@ public:
 	int FindNext (double position);                          // When point's position is edited or new point is created, code
 	int FindPrevious (double position);                      // assumes they are not sorted unless Sort() is used afterwards,
 	int FindClosest (double position);                       // note that caller needs to check if returned id exists
+	bool IsSetTempo (int id);                                // tempo map only: false for markers that only set time signature
+	int FindPreviousSetTempo (int id);                       // previous/next marker that sets tempo, -1 if none
+	int FindNextSetTempo (int id);
 
 	/* Points properties */
 	double ValueAtPosition (double position, bool fastMode = false); // fastMode will not use native API which is more accurate in some cases (noticed it with bezier curves), but much slower with high point count (accuracy difference should be minimal but still important when dealing with things like mouse detection where every pixel counts!)
