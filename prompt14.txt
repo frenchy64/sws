@@ -1,0 +1,9 @@
+see prior prompt*.txt files for context and dev instructions.
+Make a new family of "Move closest * grid line" actions that also sets
+the tempo at the grid line if there is no tempo-setting tempo marker following it.
+currently, in that situation, the moved tempo marker inherits the bpm from the
+previous tempo-setting point. name this family 
+"Move closest * grid line, setting new tempo".
+make a note that this mirrors how Guitar Pro works, and is good for tempo mapping tracks with
+slightly variable bpm, where setting just the first bar sets a reasonable bpm approximation
+for the rest of the track.

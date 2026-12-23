@@ -1,0 +1,4 @@
+see prior prompt*.txt files for context and history.
+we need to revert a change. we made time signature only points sometimes not set tempo. however this is wrong.
+we need to always set a tempo so then if we move a later grid, the one we just moved stays put.
+update the unit tests and code with this new requirement.

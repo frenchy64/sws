@@ -1,0 +1,8 @@
+see prompt.txt for the initial reason for this branch.
+I've tested the latest code are there are problems. I've saved the project to the repo.
+symptoms:
+- Project: "2.1 problem.rpp"
+  1. started with "1 setup.RPP" 
+  2. Moved edit cursor to the start of bar 5
+  3. Ran "Move Closest Tempo Marker to edit cursor"
+  4. result: tempo point 1 is correctly 60bpm, and tempo point 2 is correctly at still at bar 2. however tempo point 3 is at bar 3.3

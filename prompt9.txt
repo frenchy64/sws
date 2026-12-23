@@ -1,0 +1,3 @@
+in the "SWS/BR: Move closest tempo marker to mouse cursor relative to earliest selected tempo marker (perform until shortcut released)"
+family of commands, allow a time signature only tempo marker to be used as an anchor, only if
+it is the earliest selected tempo point.

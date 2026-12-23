@@ -19,7 +19,7 @@ cmake -S "$root" -B "$build_dir" \
   -DBUILD_SWS_PYTHON=OFF \
   -DCMAKE_BUILD_TYPE=Debug
 
-cmake --build "$build_dir" --target sws_unit_tests --parallel
+cmake --build "$build_dir" --target sws_unit_tests #  --parallel
 
 # Run from the build's tests directory, as ctest does
 build_dir="$(cd "$build_dir" && pwd)"

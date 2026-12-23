@@ -1,0 +1,7 @@
+see prior prompt*.txt files for context.
+the new "SWS/BR: Move closest tempo marker to mouse cursor relative to edit cursor (perform until shortcut released)"
+action works well only if the edit cursor is before the target tempo marker.
+handle the case where the edit cursor is after the target tempo marker.
+don't let the target tempo marker cross over the anchored position (like usual, the achor is fixed).
+however, allow a point at bar 2 to be able to be moved relative to an anchor at bar 4 if the edit cursor is at bar 4,
+moving all points between 2 and 4 as a group with relative relationships between them intact.

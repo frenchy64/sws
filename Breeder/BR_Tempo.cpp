@@ -50,18 +50,214 @@ static HWND g_tempoShapeWnd = NULL;
 /******************************************************************************
 * Misc                                                                        *
 ******************************************************************************/
-static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool checkEditedPoints)
+// Time signature only markers keep their bar position (quarter note count) when the square segment before them changes
+static void KeepBarPosition (BR_Envelope& tempoMap, int fromId, int toId, double t0, double b0, double Nt0, double Nb0)
+{
+	for (int k = fromId; k < toId; ++k)
+	{
+		double t;
+		if (!tempoMap.GetPoint(k, &t, NULL, NULL, NULL))
+			break;
+		double Nt = Nt0 + (b0 / Nb0) * (t - t0);
+		tempoMap.SetPoint(k, &Nt, &Nb0, NULL, NULL);
+	}
+}
+
+// Quarter note position of points fromId..toId relative to fromId. Segments play at the tempo of the last marker
+// that sets tempo before them (square segments)
+static vector<double> QNFromAnchor (BR_Envelope& tempoMap, int fromId, int toId, double fromBpm)
+{
+	vector<double> qn(1, 0.0);
+	double t, bpm = fromBpm;
+	tempoMap.GetPoint(fromId, &t, NULL, NULL, NULL);
+	for (int k = fromId + 1; k <= toId; ++k)
+	{
+		double tk;
+		tempoMap.GetPoint(k, &tk, NULL, NULL, NULL);
+		qn.push_back(qn.back() + (tk - t) * bpm / 60);
+		t = tk;
+		if (tempoMap.IsSetTempo(k))
+			tempoMap.GetPoint(k, NULL, &bpm, NULL, NULL);
+	}
+	return qn;
+}
+
+// Time signature only markers are candidates only if allowTimeSigOnly is set and they have a previous marker that sets tempo
+static int FindEarliestSelectedTempo (BR_Envelope& tempoMap, bool allowTimeSigOnly)
+{
+	int earliestId = -1;
+	double earliestTime = 0;
+	for (int i = 0; i < tempoMap.CountSelected(); ++i)
+	{
+		const int id = tempoMap.GetSelected(i);
+		double t;
+		const bool candidate = tempoMap.IsSetTempo(id) || (allowTimeSigOnly && tempoMap.FindPreviousSetTempo(id) >= 0);
+		if (candidate && tempoMap.GetPoint(id, &t, NULL, NULL, NULL) && (earliestId == -1 || t < earliestTime))
+		{
+			earliestId = id;
+			earliestTime = t;
+		}
+	}
+	return earliestId;
+}
+
+// Time range covered by the selected tempo markers
+static void GetSelectedTempoSpan (BR_Envelope& tempoMap, double& first, double& last)
+{
+	first = 0;
+	last = 0;
+	bool found = false;
+	for (int i = 0; i < tempoMap.CountSelected(); ++i)
+	{
+		double t;
+		if (!tempoMap.GetPoint(tempoMap.GetSelected(i), &t, NULL, NULL, NULL))
+			continue;
+		if (!found || t < first) first = t;
+		if (!found || t > last)  last = t;
+		found = true;
+	}
+}
+
+// Creates a time signature only marker at position. It takes its shape from the previous marker that sets tempo. Returns -1 on failure
+static int CreateTempoPointAt (BR_Envelope& tempoMap, double position)
+{
+	const int prevId = tempoMap.FindPrevious(position);
+	const int shapeId = tempoMap.IsSetTempo(prevId) ? prevId : tempoMap.FindPreviousSetTempo(prevId);
+	int shape = 0; tempoMap.GetPoint(shapeId, NULL, NULL, &shape, NULL);
+	return tempoMap.CreatePoint(prevId+1, position, tempoMap.ValueAtPosition(position), shape, 0, false) ? (prevId+1) : (-1);
+}
+
+// Id of the tempo marker at position, or a new time signature only marker created there. Returns -1 on failure
+static int FindOrCreateTempoAt (BR_Envelope& tempoMap, double position)
+{
+	const int id = tempoMap.Find(position, MIN_TEMPO_DIST);
+	return tempoMap.ValidateId(id) ? id : CreateTempoPointAt(tempoMap, position);
+}
+
+// "Move closest * grid line, setting new tempo" actions reuse the user codes of their base action, offset by 10
+static int GridActionType (COMMAND_T* ct)
+{
+	return (int)ct->user % 10;
+}
+
+static bool SetsNewTempo (COMMAND_T* ct)
+{
+	return (int)ct->user >= 10;
+}
+
+// Moves point id, which is before anchorId, by timeDiff while anchorId stays in place. Points in between keep their quarter note
+// position relative to the anchor and move as a group playing at a single tempo. The square segment before id is retempoed so
+// the points before id keep their quarter note position. Time signature only points in that segment keep their position within it
+static bool MoveTempoTowardsAnchor (BR_Envelope& tempoMap, int anchorId, int id, double timeDiff, bool checkEditedPoints)
+{
+	double tP, bP, tM, bM, tA, bA;
+	int sP, sM;
+	const int prevId = tempoMap.FindPreviousSetTempo(id);
+	if (prevId < 0 || !tempoMap.GetPoint(prevId, &tP, &bP, &sP, NULL) || sP != SQUARE)
+		return false;
+	if (!tempoMap.GetPoint(id, &tM, &bM, &sM, NULL) || sM != SQUARE || !tempoMap.GetPoint(anchorId, &tA, &bA, NULL, NULL))
+		return false;
+	const bool setsTempo = tempoMap.IsSetTempo(id);
+	const bool anchorSetsTempo = tempoMap.IsSetTempo(anchorId);
+
+	// Time signature only anchor keeps playing at the tempo of the previous marker that sets tempo
+	double anchorBpm = bA;
+	if (!anchorSetsTempo)
+	{
+		int anchorShape;
+		if (!tempoMap.GetPoint(tempoMap.FindPreviousSetTempo(anchorId), NULL, &anchorBpm, &anchorShape, NULL) || anchorShape != SQUARE)
+			return false;
+	}
+
+	// Quarter notes from the moved point to the anchor, and from the previous marker to the moved point
+	const vector<double> qn = QNFromAnchor(tempoMap, id, anchorId, setsTempo ? bM : bP);
+	const double qnTotal = qn.back();
+	const double qnPrefix = bP * (tM - tP) / 60;
+
+	double Nt = tM + timeDiff;
+	if (Nt <= tP || Nt >= tA)
+		return false;
+	double Nr = qnTotal * 60 / (tA - Nt);
+	double NbP = qnPrefix * 60 / (Nt - tP);
+
+	// Points between the moved point and anchor are placed so that their quarter note distance to the anchor is kept
+	struct MovedPoint { int id; double position; };
+	vector<MovedPoint> group;
+	for (int k = id + 1; k < anchorId; ++k)
+	{
+		int shape;
+		if (tempoMap.IsSetTempo(k) && (!tempoMap.GetPoint(k, NULL, NULL, &shape, NULL) || shape != SQUARE))
+			return false;
+		group.push_back({k, tA - (qnTotal - qn[k - id]) * (tA - Nt) / qnTotal});
+	}
+
+	// Time signature only points before the moved point keep their quarter note position from the previous marker
+	vector<MovedPoint> prefix;
+	for (int k = prevId + 1; k < id; ++k)
+	{
+		double tk;
+		tempoMap.GetPoint(k, &tk, NULL, NULL, NULL);
+		prefix.push_back({k, tP + (tk - tP) * bP / NbP});
+	}
+
+	// Check if values are legal
+	if (checkEditedPoints)
+	{
+		if (NbP < MIN_BPM || NbP > MAX_BPM || Nr < MIN_BPM || Nr > MAX_BPM) return false;
+		if ((Nt-tP) < MIN_TEMPO_DIST || (tA-Nt) < MIN_TEMPO_DIST)            return false;
+		for (const MovedPoint& p : group)
+			if (!(p.position > Nt && p.position < tA))                       return false;
+	}
+
+	// Set previous tempo marker, points before the moved point, the moved point and points in between (all play at Nr)
+	tempoMap.SetPoint(prevId, NULL, &NbP, NULL, NULL);
+	for (MovedPoint p : prefix)
+		tempoMap.SetPoint(p.id, &p.position, NULL, NULL, NULL);
+	tempoMap.SetPoint(id, &Nt, &Nr, NULL, NULL);
+	if (!setsTempo)
+		tempoMap.SetSetsTempo(id, true);
+	for (MovedPoint p : group)
+		tempoMap.SetPoint(p.id, &p.position, &Nr, NULL, NULL);
+
+	// Time signature only anchor keeps playing at its previous tempo, which is now set by itself
+	if (!anchorSetsTempo)
+	{
+		tempoMap.SetPoint(anchorId, NULL, &anchorBpm, NULL, NULL);
+		tempoMap.SetSetsTempo(anchorId, true);
+	}
+	return true;
+}
+
+// Moves point id by timeDiff while anchorId stays in place. Anchor and points in between are treated as time signature only
+// when they don't set tempo: they play at the tempo of the previous marker that sets tempo. Points in between keep their
+// quarter note position relative to the anchor, and those that set tempo take the tempo of the segment after them
+static bool MoveTempoFromAnchor (BR_Envelope& tempoMap, int anchorId, int id, double timeDiff, bool checkEditedPoints, bool matchAnchorBpm = false)
 {
 	// Get tempo points
 	double t1, t2, t3;
 	double b1, b2, b3, Nb1, Nb2;
 	int s1, s2;
 
-	if (id == 0 || timeDiff == 0 || !tempoMap.GetPoint(id, &t2, &b2, &s2, NULL))
+	if (anchorId < 0 || anchorId == id || timeDiff == 0)
+		return false;
+	if (id < anchorId)
+		return MoveTempoTowardsAnchor(tempoMap, anchorId, id, timeDiff, checkEditedPoints);
+	if (!tempoMap.GetPoint(id, &t2, &b2, &s2, NULL))
+		return false;
+	if (!tempoMap.GetPoint(anchorId, &t1, &b1, &s1, NULL))
+		return false;
+	const bool anchorSetsTempo = tempoMap.IsSetTempo(anchorId);
+	const bool setsTempo = tempoMap.IsSetTempo(id);
+
+	// Time signature only anchor plays at the tempo of the previous marker that sets tempo, its stored bpm is ignored
+	if (!anchorSetsTempo && !tempoMap.GetPoint(tempoMap.FindPreviousSetTempo(anchorId), NULL, &b1, NULL, NULL))
 		return false;
 
-	tempoMap.GetPoint(id-1, &t1, &b1, &s1, NULL);
-	bool P3 = tempoMap.GetPoint(id+1, &t3, &b3, NULL, NULL);
+	// Time signature only markers play at the tempo of the previous marker that sets tempo, their stored bpm is ignored
+	if (!setsTempo && !tempoMap.GetPoint(tempoMap.FindPreviousSetTempo(id), NULL, &b2, NULL, NULL))
+		return false;
+	int id3 = tempoMap.FindNextSetTempo(id);
+	bool P3 = tempoMap.GetPoint(id3, &t3, &b3, NULL, NULL);
 	double Nt2 = t2 + timeDiff;
 
 	// Calculate new value for current point
@@ -76,22 +272,56 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 		t3 = Nt2 + 1; // t3 is faked so it can pass legality check
 	}
 
-	// Calculate new value for previous point
+	// Calculate new value for anchor
 	if (s1 == SQUARE) Nb1 = b1*(t2-t1) / (Nt2-t1);
 	else              Nb1 = (b1+b2)*(t2-t1) / (Nt2-t1) - Nb2;
+
+	// A moved marker with no tempo-setting marker after it plays at the new tempo of the square segment before it
+	if (matchAnchorBpm && !P3 && s1 == SQUARE)
+		Nb2 = Nb1;
+
+	// Points in between keep their quarter note position relative to the anchor
+	struct MovedPoint { int id; double position; double value; bool setsTempo; };
+	vector<MovedPoint> between;
+	vector<double> qn;
+	if (s1 == SQUARE)
+	{
+		qn = QNFromAnchor(tempoMap, anchorId, id, b1);
+		for (int k = anchorId + 1; k < id; ++k)
+			between.push_back({k, t1 + qn[k - anchorId] * 60 / Nb1, Nb1, tempoMap.IsSetTempo(k)});
+
+		// Tempo setting points in between take the tempo of the segment after them
+		for (size_t i = 0; i < between.size(); ++i)
+		{
+			if (!between[i].setsTempo)
+				continue;
+			size_t j = i + 1;
+			while (j < between.size() && !between[j].setsTempo)
+				++j;
+			const bool isLast = j == between.size();
+			const double nextPosition = isLast ? Nt2 : between[j].position;
+			const double nextQN = qn[(isLast ? id : between[j].id) - anchorId];
+			between[i].value = (nextQN - qn[between[i].id - anchorId]) * 60 / (nextPosition - between[i].position);
+		}
+	}
 
 	// Check if values are legal
 	if (checkEditedPoints)
 	{
 		if (Nb2 < MIN_BPM || Nb2 > MAX_BPM || Nb1 < MIN_BPM || Nb1 > MAX_BPM) return false;
 		if ((Nt2-t1) < MIN_TEMPO_DIST || (t3 - Nt2) < MIN_TEMPO_DIST)         return false;
+		for (const MovedPoint& p : between)
+		{
+			if (!(p.position > t1 && p.position < Nt2))                          return false;
+			if (p.setsTempo && !(p.value >= MIN_BPM && p.value <= MAX_BPM))      return false;
+		}
 	}
 
-	// Go through points backwards and get new values for linear points (if needed)
-	vector<double> prevBpm;
+	// Go through previous tempo markers backwards and get new values for linear points (if needed)
+	vector<pair<int, double>> prevBpm;
 	bool possible = true;
 	int direction = 1;
-	for (int i = id - 2; i >= 0; --i)
+	for (int i = tempoMap.FindPreviousSetTempo(anchorId); i >= 0; i = tempoMap.FindPreviousSetTempo(i))
 	{
 		double b; int s;
 		if (!tempoMap.GetPoint(i, NULL, &b, &s, NULL) || s == SQUARE)
@@ -102,7 +332,7 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 			if (checkEditedPoints)
 			{
 				if (newBpm <= MAX_BPM && newBpm >= MIN_BPM)
-					prevBpm.push_back(newBpm);
+					prevBpm.push_back({i, newBpm});
 				else
 				{
 					possible = false;
@@ -111,7 +341,7 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 			}
 			else
 			{
-				prevBpm.push_back(newBpm);
+				prevBpm.push_back({i, newBpm});
 			}
 		}
 		direction *= -1;
@@ -120,16 +350,140 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 	if (checkEditedPoints && !possible)
 		return false;
 
-	// Set points before previous (if needed)
+	// Set tempo markers before previous (if needed)
 	for (size_t i = 0; i < prevBpm.size(); ++i)
-		tempoMap.SetPoint(id-2-i, NULL, &prevBpm[i], NULL, NULL);
+		tempoMap.SetPoint(prevBpm[i].first, NULL, &prevBpm[i].second, NULL, NULL);
 
-	// Set previous point
-	tempoMap.SetPoint(id-1, NULL, &Nb1, NULL, NULL);
-
-	// Set current point
+	// Set anchor, points in between and current point (a time signature only marker that gets moved takes the tempo of its segment)
+	tempoMap.SetPoint(anchorId, NULL, &Nb1, NULL, NULL);
+	if (!anchorSetsTempo)
+		tempoMap.SetSetsTempo(anchorId, true);
+	for (MovedPoint p : between)
+		tempoMap.SetPoint(p.id, &p.position, &p.value, NULL, NULL);
 	tempoMap.SetPoint(id, &Nt2, &Nb2, NULL, NULL);
+	if (!setsTempo)
+		tempoMap.SetSetsTempo(id, true);
 
+	// Time signature only markers after the current point keep their bar position
+	if (s2 == SQUARE)
+		KeepBarPosition(tempoMap, id + 1, (id3 == -1) ? tempoMap.CountPoints() : id3, t2, b2, Nt2, Nb2);
+
+	return true;
+}
+
+// Moves point relative to the previous marker that sets tempo
+static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool checkEditedPoints, bool matchAnchorBpm = false)
+{
+	return MoveTempoFromAnchor(tempoMap, tempoMap.FindPreviousSetTempo(id), id, timeDiff, checkEditedPoints, matchAnchorBpm);
+}
+
+// Moves the selected tempo markers by timeDiff as a group, keeping their relative positions. The tempo marker before the selection
+// (or the first marker itself), and unselected tempo markers in between, are anchors. Selected markers all set tempo afterwards.
+// Time signature only markers keep their quarter note position relative to the tempo marker before them
+static bool MoveSelectedTempo (BR_Envelope& tempoMap, double timeDiff)
+{
+	vector<int> selected;
+	for (int i = 0; i < tempoMap.CountSelected(); ++i)
+		selected.push_back(tempoMap.GetSelected(i));
+	if (selected.size() < 2 || timeDiff == 0)
+		return false;
+
+	int first = selected[0];
+	int last = selected[0];
+	for (int id : selected)
+	{
+		if (id < first) first = id;
+		if (id > last)  last = id;
+	}
+	const int L = (first == 0) ? 0 : tempoMap.FindPreviousSetTempo(first);
+	const int R = tempoMap.FindNextSetTempo(last);
+	if (L < 0)
+		return false;
+	const int end = (R < 0) ? tempoMap.CountPoints() - 1 : R;
+	const int n = end - L + 1;
+
+	// The first marker can never move, so it is an anchor even when selected
+	auto isMoved = [&](int k) {
+		return k != 0 && find(selected.begin(), selected.end(), k) != selected.end();
+	};
+	auto isTempo = [&](int k) { return k == 0 || isMoved(k) || tempoMap.IsSetTempo(k); };
+	auto isFixed = [&](int k) { return isTempo(k) && !isMoved(k); };
+
+	vector<double> t(n), b(n);
+	for (int k = L; k <= end; ++k)
+	{
+		int shape;
+		if (!tempoMap.GetPoint(k, &t[k - L], &b[k - L], &shape, NULL))
+			return false;
+		// Only square markers are supported for now
+		if (isTempo(k) && shape != SQUARE)
+			return false;
+	}
+
+	// Quarter note position of every marker in the span, these are kept as the markers move
+	const vector<double> qn = QNFromAnchor(tempoMap, L, end, b[0]);
+
+	vector<double> tn(n);
+	for (int k = L; k <= end; ++k)
+		tn[k - L] = t[k - L] + (isMoved(k) ? timeDiff : 0);
+
+	// Selected markers can't cross the fixed markers around them
+	for (int k = first; k <= last; ++k)
+	{
+		if (!isMoved(k))
+			continue;
+		int p = k - 1;
+		while (!isFixed(p))
+			--p;
+		if (tn[k - L] - t[p - L] < MIN_TEMPO_DIST)
+			return false;
+		int q = k + 1;
+		while (q <= end && !isFixed(q))
+			++q;
+		if (q <= end && t[q - L] - tn[k - L] < MIN_TEMPO_DIST)
+			return false;
+	}
+
+	// Each tempo marker keeps the quarter notes of its segment, so its bpm follows the new position of the next tempo marker. The
+	// last tempo marker in the span keeps its bpm, as the time after it doesn't change
+	vector<double> bn(n);
+	for (int k = L; k <= end; ++k)
+	{
+		if (!isTempo(k))
+			continue;
+		int j = k + 1;
+		while (j <= end && !isTempo(j))
+			++j;
+		if (j > end)
+		{
+			bn[k - L] = b[k - L];
+			continue;
+		}
+		bn[k - L] = (qn[j - L] - qn[k - L]) * 60 / (tn[j - L] - tn[k - L]);
+		if (!(bn[k - L] >= MIN_BPM && bn[k - L] <= MAX_BPM))
+			return false;
+	}
+
+	// Time signature only markers keep their quarter note position relative to the tempo marker before them
+	int prev = L;
+	for (int k = L; k <= end; ++k)
+	{
+		if (isTempo(k))
+		{
+			prev = k;
+			continue;
+		}
+		tn[k - L] = tn[prev - L] + (qn[k - L] - qn[prev - L]) * 60 / bn[prev - L];
+		bn[k - L] = bn[prev - L];
+	}
+
+	for (int k = L; k <= end; ++k)
+	{
+		const bool setsTempo = tempoMap.IsSetTempo(k);
+		tempoMap.SetPoint(k, &tn[k - L], &bn[k - L], NULL, NULL);
+		if (isMoved(k) && !setsTempo)
+			tempoMap.SetSetsTempo(k, true);
+	}
 	return true;
 }
 
@@ -276,7 +630,7 @@ static bool         g_movedGridOnce          = false;
 static bool         g_didTempoMapInit        = false;
 static bool         g_insertedStretchMarkers = false;
 
-static bool MoveGridInit (COMMAND_T* ct, bool init)
+bool MoveGridInit (COMMAND_T* ct, bool init)
 {
 	static int s_editCursorUndo = 0;
 
@@ -284,7 +638,7 @@ static bool MoveGridInit (COMMAND_T* ct, bool init)
 	if (init)
 	{
 		const int projgridframe = ConfigVar<int>("projgridframe").value_or(0);
-		if (((int)ct->user == 1 || (int)ct->user == 2) && projgridframe&1) // frames grid line spacing
+		if ((GridActionType(ct) == 1 || GridActionType(ct) == 2) && projgridframe&1) // frames grid line spacing
 		{
 			initSuccessful = false;
 			static bool s_warnUser = true;
@@ -332,19 +686,22 @@ static HCURSOR MoveGridCursor (COMMAND_T* ct, int window)
 		return NULL;
 }
 
-static void MoveGridToMouse (COMMAND_T* ct)
+void MoveGridToMouse (COMMAND_T* ct)
 {
 	static int    s_lockedId = -1;
+	static int    s_anchorId = -1;
+	static bool   s_moveSelected = false;
 	static double s_lastPosition = 0;
 
 	// Action called for the first time: reset variables and cache tempo map for future calls
 	if (!g_moveGridTempoMap)
 	{
 		s_lockedId = -1;
+		s_moveSelected = false;
 		s_lastPosition = 0;
 
 		// Make sure tempo map already has at least one point created (for some reason it won't work if creating it directly in chunk)
-		if ((int)ct->user != 0 && CountTempoTimeSigMarkers(NULL) == 0) // do it only if not moving tempo marker
+		if ((GridActionType(ct) == 1 || GridActionType(ct) == 2) && CountTempoTimeSigMarkers(NULL) == 0) // do it only if moving grid lines
 		{
 			InitTempoMap();
 			g_didTempoMapInit = true;
@@ -356,88 +713,103 @@ static void MoveGridToMouse (COMMAND_T* ct)
 			ContinuousActionStopAll();
 			return;
 		}
+
+		// Relative to the earliest selected tempo marker, which stays in place. Without one, fall back to moving the closest tempo marker
+		s_anchorId = ((int)ct->user == 3) ? (FindEarliestSelectedTempo(*g_moveGridTempoMap, true)) : (-1);
+
+		// Relative to the edit cursor: the tempo marker on it (created if missing) stays in place
+		if ((int)ct->user == 5)
+		{
+			s_anchorId = FindOrCreateTempoAt(*g_moveGridTempoMap, GetCursorPositionEx(NULL));
+			if (s_anchorId < 0)
+			{
+				ContinuousActionStopAll();
+				return;
+			}
+		}
 	}
 
-	// Find closest grid/tempo marker
-	double tDiff = 0;
+	// Mouse outside the arrange (e.g. over the TCP): hold the marker until the mouse comes back
 	double mousePosition = PositionAtMouseCursor(true);
 	if (mousePosition == -1)
-	{
-		ContinuousActionStopAll();
-	}
-	else
-	{
-		// Move action was already called so use data from the previous move
-		if (g_movedGridOnce)
-		{
-			tDiff = mousePosition - s_lastPosition;
-		}
+		return;
 
-		// Find or create tempo marker to move
+	// Find or create the marker to move once, then keep following it until the action ends
+	if (s_lockedId < 0)
+	{
+		double grid;
+		int targetId;
+		bool selectionMove = false;
+
+		// Find closest grid tempo marker
+		if (GridActionType(ct) == 1 || GridActionType(ct) == 2)
+		{
+			grid = (GridActionType(ct) == 1) ? (GetClosestGridLine(mousePosition)) : (GetClosestMeasureGridLine(mousePosition));
+			targetId = g_moveGridTempoMap->Find(grid, MIN_TEMPO_DIST);
+		}
+		// Find closest tempo marker, or the selected ones which move together as a group
 		else
 		{
-			double grid;
-			int targetId;
-
-			// Find closest grid tempo marker
-			if ((int)ct->user == 1 || (int)ct->user == 2)
+			const int selectedCount = ((int)ct->user == 0) ? g_moveGridTempoMap->CountSelected() : 0;
+			selectionMove = selectedCount > 1;
+			if (selectionMove)
 			{
-				grid = ((int)ct->user == 1) ? (GetClosestGridLine(mousePosition)) : (GetClosestMeasureGridLine(mousePosition));
-				targetId = g_moveGridTempoMap->Find(grid, MIN_TEMPO_DIST);
+				// Inside the selected group, it moves relative to the mouse. Outside, its earliest/latest marker jumps to the mouse
+				double first, last;
+				GetSelectedTempoSpan(*g_moveGridTempoMap, first, last);
+				grid = (mousePosition < first) ? first : (mousePosition > last) ? last : mousePosition;
+				targetId = 0; // unused for group moves
 			}
-			// Find closest tempo marker
 			else
 			{
-				targetId = g_moveGridTempoMap->FindClosest(mousePosition);
-				if (targetId ==0) ++targetId;
+				targetId = (selectedCount == 1) ? g_moveGridTempoMap->GetSelected(0) : g_moveGridTempoMap->FindClosest(mousePosition);
+				if (selectedCount == 0 && targetId == 0)
+					++targetId;
 				if (!g_moveGridTempoMap->ValidateId(targetId))
+					return;
+				// Markers before the anchor can't be moved relative to it, unless the anchor is the edit cursor
+				if (s_anchorId >= 0 && (targetId == s_anchorId || (targetId < s_anchorId && (int)ct->user != 5)))
 					return;
 				g_moveGridTempoMap->GetPoint(targetId, &grid, NULL, NULL, NULL);
 			}
+		}
 
-			// No tempo marker on grid, create it (skip if moving closest tempo marker)
-			if (!g_moveGridTempoMap->ValidateId(targetId))
-			{
-				int prevId = g_moveGridTempoMap->FindPrevious(grid);
-				int shape; g_moveGridTempoMap->GetPoint(prevId, NULL, NULL, &shape, NULL);
-				if (g_moveGridTempoMap->CreatePoint(prevId+1, grid, g_moveGridTempoMap->ValueAtPosition(grid), shape, 0, false))
-				targetId = prevId + 1;
-			}
+		// No tempo marker on grid, create it (skip if moving closest tempo marker or a group)
+		if (!selectionMove && !g_moveGridTempoMap->ValidateId(targetId))
+		{
+			const int createdId = CreateTempoPointAt(*g_moveGridTempoMap, grid);
+			if (createdId >= 0)
+				targetId = createdId;
+		}
 
-			// Can't move first tempo marker so ignore this move action and wait for valid mouse position
-			if (targetId != 0)
-			{
-				s_lockedId = targetId;
-				tDiff = mousePosition - grid;
-			}
+		// Can't move first tempo marker so ignore this move action and wait for valid mouse position (a group of selected markers can still move)
+		if (targetId > 0 || selectionMove)
+		{
+			s_lockedId = targetId;
+			s_moveSelected = selectionMove;
+			s_lastPosition = grid;
 		}
 	}
 
-	// Move grid and commit changes
-	if (tDiff != 0 && s_lockedId >= 0)
+	if (s_lockedId < 0)
+		return;
+
+	// Move locked marker (or the selected group) to the mouse and commit changes
+	const double tDiff = mousePosition - s_lastPosition;
+	const bool moved = (tDiff != 0) && ((s_anchorId >= 0) ?
+		MoveTempoFromAnchor(*g_moveGridTempoMap, s_anchorId, s_lockedId, tDiff, true) :
+		(s_moveSelected) ? MoveSelectedTempo(*g_moveGridTempoMap, tDiff) :
+		MoveTempo(*g_moveGridTempoMap, s_lockedId, tDiff, true, SetsNewTempo(ct)));
+	if (moved)
 	{
-		// Warn user if tempo marker couldn't get processed
-		if (!g_moveGridTempoMap || !MoveTempo(*g_moveGridTempoMap, s_lockedId, tDiff, true))
-		{
-			static bool s_warnUser = true;
-			if (s_warnUser)
-			{
-				ContinuousActionStopAll ();
-				int userAnswer = MessageBox(g_hwndParent, __LOCALIZE("Moving grid failed because some tempo markers would end up with illegal BPM or position. Would you like to be warned if it happens again?", "sws_mbox"), __LOCALIZE("SWS/BR - Warning", "sws_mbox"), MB_YESNO);
-				if (userAnswer == IDNO)
-					s_warnUser = false;
-			}
-		}
-		else
-		{
-			if (!g_movedGridOnce)
-				g_insertedStretchMarkers = InsertStretchMarkerInAllItems(mousePosition - tDiff, true);
+		if (!g_movedGridOnce)
+			g_insertedStretchMarkers = InsertStretchMarkerInAllItems(mousePosition - tDiff, true);
 
-			s_lastPosition = mousePosition;
-			g_moveGridTempoMap->Commit();
-			g_movedGridOnce = true;
-		}
+		s_lastPosition = mousePosition;
+		g_moveGridTempoMap->Commit();
+		g_movedGridOnce = true;
 	}
+	// Otherwise the move is illegal (e.g. past a neighbouring marker): the marker stays at its last legal position until the mouse comes back
 }
 
 void MoveGridToMouseInit ()
@@ -445,9 +817,13 @@ void MoveGridToMouseInit ()
 	//!WANT_LOCALIZE_1ST_STRING_BEGIN:sws_actions
 	static COMMAND_T s_commandTable[] =
 	{
-		{ { DEFACCEL, "SWS/BR: Move closest tempo marker to mouse cursor (perform until shortcut released)" },      "BR_MOVE_CLOSEST_TEMPO_MOUSE", MoveGridToMouse, NULL, 0},
+		{ { DEFACCEL, "SWS/BR: Move selected tempo markers to mouse cursor (perform until shortcut released)" },    "BR_MOVE_CLOSEST_TEMPO_MOUSE", MoveGridToMouse, NULL, 0},
+		{ { DEFACCEL, "SWS/BR: Move closest tempo marker to mouse cursor relative to earliest selected tempo marker (perform until shortcut released)" }, "BR_MOVE_CLOSEST_TEMPO_MOUSE_RELATIVE", MoveGridToMouse, NULL, 3},
+		{ { DEFACCEL, "SWS/BR: Move closest tempo marker to mouse cursor relative to edit cursor (perform until shortcut released)" }, "BR_MOVE_CLOSEST_TEMPO_MOUSE_EDIT_CURSOR", MoveGridToMouse, NULL, 5},
 		{ { DEFACCEL, "SWS/BR: Move closest grid line to mouse cursor (perform until shortcut released)" },         "BR_MOVE_GRID_TO_MOUSE",       MoveGridToMouse, NULL, 1},
 		{ { DEFACCEL, "SWS/BR: Move closest measure grid line to mouse cursor (perform until shortcut released)" }, "BR_MOVE_M_GRID_TO_MOUSE",     MoveGridToMouse, NULL, 2},
+		{ { DEFACCEL, "SWS/BR: Move closest grid line to mouse cursor, setting new tempo (perform until shortcut released)" }, "BR_MOVE_GRID_TO_MOUSE_SET_TEMPO", MoveGridToMouse, NULL, 11},
+		{ { DEFACCEL, "SWS/BR: Move closest measure grid line to mouse cursor, setting new tempo (perform until shortcut released)" }, "BR_MOVE_M_GRID_TO_MOUSE_SET_TEMPO", MoveGridToMouse, NULL, 12},
 		{ {}, LAST_COMMAND}
 	};
 	//!WANT_LOCALIZE_1ST_STRING_END
@@ -463,7 +839,8 @@ void MoveGridToMouseInit ()
 void MoveGridToEditPlayCursor (COMMAND_T* ct)
 {
 	// Find cursor immediately (in case of playback we want the most accurate position)
-	bool doPlayCursor = ((int)ct->user == 1 || (int)ct->user == 3) && IsPlaying(NULL);
+	const int action = GridActionType(ct);
+	bool doPlayCursor = (action == 1 || action == 3) && IsPlaying(NULL);
 	double cursor =  (doPlayCursor) ? (GetPlayPositionEx(NULL)) : (GetCursorPositionEx(NULL));
 
 	PreventUIRefresh(1);
@@ -481,15 +858,15 @@ void MoveGridToEditPlayCursor (COMMAND_T* ct)
 	// Prevent play cursor from jumping
 	ConfigVar<int> seekmodes("seekmodes");
 	const int originalSeekmodes = seekmodes.value_or(0);
-	if ((int)ct->user == 1 || (int)ct->user == 3)
+	if (action == 1 || action == 3)
 		seekmodes.try_set(ClearBit(originalSeekmodes, 5));
 
 	// Find closest grid
 	double grid = 0;
-	if      ((int)ct->user == 0 || (int)ct->user == 1) grid = GetClosestGridLine(cursor);
-	else if ((int)ct->user == 2 || (int)ct->user == 3) grid = GetClosestMeasureGridLine(cursor);
-	else if ((int)ct->user == 4)                       grid = GetClosestLeftSideGridLine(cursor);
-	else                                               grid = GetClosestRightSideGridLine(cursor);
+	if      (action == 0 || action == 1) grid = GetClosestGridLine(cursor);
+	else if (action == 2 || action == 3) grid = GetClosestMeasureGridLine(cursor);
+	else if (action == 4)                grid = GetClosestLeftSideGridLine(cursor);
+	else                                 grid = GetClosestRightSideGridLine(cursor);
 	int targetId = tempoMap.Find(grid, MIN_TEMPO_DIST);
 
 	// No tempo marker on grid, create it
@@ -508,7 +885,7 @@ void MoveGridToEditPlayCursor (COMMAND_T* ct)
 	bool success = false;
 	if (tDiff != 0)
 	{
-		if (MoveTempo(tempoMap, targetId, tDiff, true))
+		if (MoveTempo(tempoMap, targetId, tDiff, true, SetsNewTempo(ct)))
 		{
 			InsertStretchMarkerInAllItems(grid, true);
 			if (tempoMap.Commit())
@@ -544,12 +921,14 @@ void MoveTempo (COMMAND_T* ct)
 	if (!tempoMap.CountPoints())
 		return;
 
+	const bool toCursor = (int)ct->user == 3 || (int)ct->user == 4;
 	double cursor = GetCursorPositionEx(NULL);
 	double tDiff = 0;
 	int targetId = -1;
+	int anchorId = -1;
 
 	// Find tempo marker closest to the edit cursor
-	if ((int)ct->user == 3)
+	if (toCursor)
 	{
 		targetId = tempoMap.FindClosest(cursor);
 		if (targetId == 0) ++targetId;
@@ -572,21 +951,32 @@ void MoveTempo (COMMAND_T* ct)
 	if (tDiff == 0)
 		return;
 
+	// Relative mode: the earliest selected tempo marker stays in place and anchors the move
+	if ((int)ct->user == 4)
+	{
+		anchorId = FindEarliestSelectedTempo(tempoMap, false);
+		if (anchorId < 0 || anchorId >= targetId)
+			return;
+	}
+
 	// Loop through selected points
 	int skipped = 0;
 	int count = (targetId != -1) ? (1) : (tempoMap.CountSelected());
 	for (int i = 0; i < count; ++i)
 	{
-		int id = ((int)ct->user == 3) ? (targetId) : (tempoMap.GetSelected(i));
+		int id = (toCursor) ? (targetId) : (tempoMap.GetSelected(i));
 		if (id > 0) // skip first point
-			skipped += (MoveTempo(tempoMap, id, tDiff, true)) ? (0) : (1);
+		{
+			const bool moved = (anchorId != -1) ? MoveTempoFromAnchor(tempoMap, anchorId, id, tDiff, true) : MoveTempo(tempoMap, id, tDiff, true);
+			skipped += (moved) ? (0) : (1);
+		}
 	}
 
 	// Commit changes
 	PreventUIRefresh(1); // prevent jumpy cursor
 	if (tempoMap.Commit())
 	{
-		if ((int)ct->user == 3)
+		if (toCursor)
 			SetEditCurPos2(NULL, cursor, false, false); // always keep cursor position when moving to closest tempo marker
 		Undo_OnStateChangeEx2(NULL, SWS_CMD_SHORTNAME(ct), UNDO_STATE_TRACKCFG, -1);
 	}

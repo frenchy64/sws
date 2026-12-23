@@ -1,0 +1,2 @@
+in the new family of "SWS/BR: Move closest tempo marker to mouse cursor relative to earliest selected tempo marker (perform until shortcut released)" functions,
+add a default: if there are no selected tempo markers it falls back to the previous tempo marker that sets tempo like "SWS/BR: Move closest tempo marker to mouse cursor (perform until shortcut released)"

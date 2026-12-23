@@ -1,0 +1,4 @@
+add a new family of actions: "SWS/BR: Move closest tempo marker relative to edit cursor".
+it should use the position of the edit cursor as an anchor. if there is is a tempo marker
+on the edit cursor, then use it as an anchor, using the same semantics as other actions from there. otherwise create a tempo marker at the edit point.
+note that it doesn't need to be on the beat, the anchor can in any position anywhere.

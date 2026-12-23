@@ -1,0 +1,8 @@
+see prior prompt*.txt files for context and dev instructions.
+update "SWS/BR: Move selected tempo markers to mouse cursor (perform until shortcut released)"
+with the current semantics:
+if more than one tempo point is selected and the mouse cursor is within the area bounded by the selected points, the entire
+  group is moved only relative to the mouse cursor.
+currently, the group jumps to the mouse cursor when the action is first started. instead, I want to emulate
+the native behavior of selecting and dragging any one of the selected points, which moves the entire group only relative to the cursor movement.
+if the mouse cursor is earlier or later than the group, maintain the current behavior of jumping the earliest/latest point to the mouse cursor.
