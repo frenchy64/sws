@@ -388,88 +388,67 @@ void MoveGridToMouse (COMMAND_T* ct)
 		}
 	}
 
-	// Find closest grid/tempo marker
-	double tDiff = 0;
+	// Mouse outside the arrange (e.g. over the TCP): hold the marker until the mouse comes back
 	double mousePosition = PositionAtMouseCursor(true);
 	if (mousePosition == -1)
-	{
-		ContinuousActionStopAll();
-	}
-	else
-	{
-		// Move action was already called so use data from the previous move
-		if (g_movedGridOnce)
-		{
-			tDiff = mousePosition - s_lastPosition;
-		}
+		return;
 
-		// Find or create tempo marker to move
+	// Find or create the marker to move once, then keep following it until the action ends
+	if (s_lockedId < 0)
+	{
+		double grid;
+		int targetId;
+
+		// Find closest grid tempo marker
+		if ((int)ct->user == 1 || (int)ct->user == 2)
+		{
+			grid = ((int)ct->user == 1) ? (GetClosestGridLine(mousePosition)) : (GetClosestMeasureGridLine(mousePosition));
+			targetId = g_moveGridTempoMap->Find(grid, MIN_TEMPO_DIST);
+		}
+		// Find closest tempo marker
 		else
 		{
-			double grid;
-			int targetId;
-
-			// Find closest grid tempo marker
-			if ((int)ct->user == 1 || (int)ct->user == 2)
-			{
-				grid = ((int)ct->user == 1) ? (GetClosestGridLine(mousePosition)) : (GetClosestMeasureGridLine(mousePosition));
-				targetId = g_moveGridTempoMap->Find(grid, MIN_TEMPO_DIST);
-			}
-			// Find closest tempo marker
-			else
-			{
-				targetId = g_moveGridTempoMap->FindClosest(mousePosition);
-				if (targetId ==0) ++targetId;
-				if (!g_moveGridTempoMap->ValidateId(targetId))
-					return;
-				g_moveGridTempoMap->GetPoint(targetId, &grid, NULL, NULL, NULL);
-			}
-
-			// No tempo marker on grid, create it (skip if moving closest tempo marker)
+			targetId = g_moveGridTempoMap->FindClosest(mousePosition);
+			if (targetId ==0) ++targetId;
 			if (!g_moveGridTempoMap->ValidateId(targetId))
-			{
-				int prevId = g_moveGridTempoMap->FindPrevious(grid);
-				// New marker takes its shape from the previous marker that sets tempo
-				int anchorId = g_moveGridTempoMap->IsSetTempo(prevId) ? prevId : g_moveGridTempoMap->FindPreviousSetTempo(prevId);
-				int shape = 0; g_moveGridTempoMap->GetPoint(anchorId, NULL, NULL, &shape, NULL);
-				if (g_moveGridTempoMap->CreatePoint(prevId+1, grid, g_moveGridTempoMap->ValueAtPosition(grid), shape, 0, false))
-				targetId = prevId + 1;
-			}
+				return;
+			g_moveGridTempoMap->GetPoint(targetId, &grid, NULL, NULL, NULL);
+		}
 
-			// Can't move first tempo marker so ignore this move action and wait for valid mouse position
-			if (targetId != 0)
-			{
-				s_lockedId = targetId;
-				tDiff = mousePosition - grid;
-			}
+		// No tempo marker on grid, create it (skip if moving closest tempo marker)
+		if (!g_moveGridTempoMap->ValidateId(targetId))
+		{
+			int prevId = g_moveGridTempoMap->FindPrevious(grid);
+			// New marker takes its shape from the previous marker that sets tempo
+			int anchorId = g_moveGridTempoMap->IsSetTempo(prevId) ? prevId : g_moveGridTempoMap->FindPreviousSetTempo(prevId);
+			int shape = 0; g_moveGridTempoMap->GetPoint(anchorId, NULL, NULL, &shape, NULL);
+			if (g_moveGridTempoMap->CreatePoint(prevId+1, grid, g_moveGridTempoMap->ValueAtPosition(grid), shape, 0, false))
+			targetId = prevId + 1;
+		}
+
+		// Can't move first tempo marker so ignore this move action and wait for valid mouse position
+		if (targetId > 0)
+		{
+			s_lockedId = targetId;
+			s_lastPosition = grid;
 		}
 	}
 
-	// Move grid and commit changes
-	if (tDiff != 0 && s_lockedId >= 0)
+	if (s_lockedId < 0)
+		return;
+
+	// Move locked marker to the mouse and commit changes
+	const double tDiff = mousePosition - s_lastPosition;
+	if (tDiff != 0 && MoveTempo(*g_moveGridTempoMap, s_lockedId, tDiff, true))
 	{
-		// Warn user if tempo marker couldn't get processed
-		if (!g_moveGridTempoMap || !MoveTempo(*g_moveGridTempoMap, s_lockedId, tDiff, true))
-		{
-			static bool s_warnUser = true;
-			if (s_warnUser)
-			{
-				ContinuousActionStopAll ();
-				int userAnswer = MessageBox(g_hwndParent, __LOCALIZE("Moving grid failed because some tempo markers would end up with illegal BPM or position. Would you like to be warned if it happens again?", "sws_mbox"), __LOCALIZE("SWS/BR - Warning", "sws_mbox"), MB_YESNO);
-				if (userAnswer == IDNO)
-					s_warnUser = false;
-			}
-		}
-		else
-		{
-			if (!g_movedGridOnce)
-				g_insertedStretchMarkers = InsertStretchMarkerInAllItems(mousePosition - tDiff, true);
+		if (!g_movedGridOnce)
+			g_insertedStretchMarkers = InsertStretchMarkerInAllItems(mousePosition - tDiff, true);
 
-			s_lastPosition = mousePosition;
-			g_moveGridTempoMap->Commit();
-			g_movedGridOnce = true;
-		}
+		s_lastPosition = mousePosition;
+		g_moveGridTempoMap->Commit();
+		g_movedGridOnce = true;
 	}
+	// Otherwise the move is illegal (e.g. past a neighbouring marker): the marker stays at its last legal position until the mouse comes back
 }
 
 void MoveGridToMouseInit ()

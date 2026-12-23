@@ -24,6 +24,8 @@
   X(void*, get_config_var, (const char*, int*))                               \
   X(const char*, get_ini_file, ())                                            \
   X(double, GetCursorPositionEx, (ReaProject*))                               \
+  X(int, Envelope_Evaluate,                                                   \
+    (TrackEnvelope*, double, double, int, double*, double*, double*, double*)) \
   X(double, GetEnvelopeInfo_Value, (TrackEnvelope*, const char*))             \
   X(bool, GetEnvelopeName, (TrackEnvelope*, char*, int))                      \
   X(bool, GetEnvelopePoint,                                                   \
@@ -44,6 +46,7 @@
   X(int, GetPlayStateEx, (ReaProject*))                                       \
   X(void, GetProjectTimeSignature2, (ReaProject*, double*, double*))          \
   X(MediaItem*, GetSelectedMediaItem, (ReaProject*, int))                     \
+  X(double, ScaleFromEnvelopeMode, (int, double))                             \
   X(bool, GetSetEnvelopeState, (TrackEnvelope*, char*, int))                  \
   X(char*, GetSetObjectState, (void*, const char*))                           \
   X(void*, GetSetTrackSendInfo, (MediaTrack*, int, int, const char*, void*))  \

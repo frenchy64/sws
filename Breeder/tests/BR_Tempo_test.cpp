@@ -61,12 +61,13 @@ const double kArrangeZoom = 100.0;
 HWND const kArrangeWnd = reinterpret_cast<HWND>(0x2000);
 const int kMainArrangeId = 0x3E8;  // WndControlIDs::main_arrange
 double fakeCursorTime = 0;
+double fakeArrangeStart = 0;
 HWND FakeMouseGetDlgItem(HWND, int id) {
   return id == kMainArrangeId ? kArrangeWnd : nullptr;
 }
 HWND FakeMouseGetParent(HWND) { return nullptr; }
 void FakeMouseGetCursorPos(POINT* pt) {
-  pt->x = static_cast<LONG>(std::lround(fakeCursorTime * kArrangeZoom));
+  pt->x = static_cast<LONG>(std::lround((fakeCursorTime - fakeArrangeStart) * kArrangeZoom));
   pt->y = 100;
 }
 void FakeMouseScreenToClient(HWND, POINT*) {}
@@ -82,8 +83,8 @@ BOOL FakeMouseCoolSBGetScrollInfo(HWND, int, LPSCROLLINFO si) {
 }
 void FakeGetSetArrangeView2(ReaProject*, bool, int, int, double* start,
                             double* end) {
-  if (start) *start = 0;
-  if (end) *end = 2000 / kArrangeZoom;
+  if (start) *start = fakeArrangeStart;
+  if (end) *end = fakeArrangeStart + 2000 / kArrangeZoom;
 }
 DWORD FakeTempoGetPrivateProfileString(const char*, const char*,
                                        const char* def, char* ret, int retsize,
@@ -149,6 +150,15 @@ class TempoTest : public testing::Test {
           if (selected) *selected = p.selected;
           return true;
         });
+
+    ON_CALL(reaper, Envelope_Evaluate(_, _, _, _, _, _, _, _))
+        .WillByDefault([](TrackEnvelope*, double, double, int, double* value,
+                          double*, double*, double*) {
+          if (value) *value = 120.0;
+          return 1;
+        });
+    ON_CALL(reaper, ScaleFromEnvelopeMode(_, _))
+        .WillByDefault([](int, double value) { return value; });
 
     ON_CALL(reaper, SetEnvelopePoint(_, _, _, _, _, _, _, _))
         .WillByDefault([this](TrackEnvelope*, int idx, double* time,
@@ -876,6 +886,7 @@ class MoveGridToMouseTest : public TempoTest {
     CoolSB_GetScrollInfo = &FakeMouseCoolSBGetScrollInfo;
     GetSet_ArrangeView2 = &FakeGetSetArrangeView2;
     fakeCursorTime = 0;
+    fakeArrangeStart = 0;
   }
 
   void TearDown() override {
@@ -928,6 +939,53 @@ TEST_F(MoveGridToMouseTest,
   EXPECT_NEAR(4.0 * 60.0 / bar1Bpm, points[1].time, 1e-6);
   EXPECT_NEAR(bar1Bpm, points[1].bpm, 1e-6);
   EXPECT_DOUBLE_EQ(120.0, points[2].bpm);
+}
+
+TEST_F(MoveGridToMouseTest, DraggingLockedMarkerBeforeBar1AndBackCreatesNoNewPoint) {
+  // "2.4 extra point created.RPP": the arrange is scrolled so negative time is
+  // visible. Grabbing bar 2 without moving it must keep bar 2 locked, so
+  // dragging before bar 1 and back right moves bar 2 instead of creating a new
+  // marker between bars 1 and 2
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 2},  // bar 2: time signature only
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: sets tempo
+  };
+  fakeArrangeStart = -1.0;
+  COMMAND_T ct = MakeCommand(1);  // move closest grid line
+
+  fakeCursorTime = 2.0;  // grabs bar 2 on its grid line, no move yet
+  MoveGridToMouse(&ct);
+  fakeCursorTime = -0.5;  // drags bar 2 before bar 1
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 1.0;  // drags back right onto an empty grid line
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(1.0, points[1].time, 1e-6);
+  EXPECT_NEAR(120.0 * 2.0 / 1.0, points[0].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest, DraggingLockedMarkerIntoTcpAndBackCreatesNoNewPoint) {
+  // Dragging over the TCP (outside the arrange) must not end the action or
+  // release the grabbed marker, otherwise moving back right creates a new one
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 2},  // bar 2: time signature only
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: sets tempo
+  };
+  COMMAND_T ct = MakeCommand(1);  // move closest grid line
+
+  fakeCursorTime = 2.0;  // grabs bar 2 on its grid line, no move yet
+  MoveGridToMouse(&ct);
+  fakeCursorTime = -0.5;  // over the TCP
+  MoveGridToMouse(&ct);
+  fakeCursorTime = 1.0;  // back in the arrange
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(1.0, points[1].time, 1e-6);
+  EXPECT_NEAR(120.0 * 2.0 / 1.0, points[0].bpm, 1e-6);
 }
 
 }  // namespace MoveGridToMouse_tests
