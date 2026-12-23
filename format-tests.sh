@@ -15,6 +15,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 test_dirs=(
   "$root/tests"
   "$root/Breeder/tests"
+  "$root/cfillion/tests"
   "$root/Color/tests"
 )
 

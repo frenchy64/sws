@@ -29,6 +29,7 @@
   X(bool, GetEnvelopePoint,                                                   \
     (TrackEnvelope*, int, double*, double*, int*, double*, bool*))            \
   X(int, GetEnvelopeScalingMode, (TrackEnvelope*))                            \
+  X(bool, GetEnvelopeStateChunk, (TrackEnvelope*, char*, int, bool))          \
   X(int, GetGlobalAutomationOverride, ())                                     \
   X(double, GetHZoomLevel, ())                                                \
   X(MediaTrack*, GetMasterTrack, (ReaProject*))                               \
@@ -70,6 +71,7 @@
   X(void, SetEditCurPos2, (ReaProject*, double, bool, bool))                  \
   X(bool, SetEnvelopePoint,                                                   \
     (TrackEnvelope*, int, double*, double*, int*, double*, bool*, bool*))     \
+  X(bool, SetEnvelopeStateChunk, (TrackEnvelope*, const char*, bool))         \
   X(int, SetMasterTrackVisibility, (int))                                     \
   X(bool, SetMediaItemInfo_Value, (MediaItem*, const char*, double))          \
   X(int, SetTakeStretchMarker, (MediaItem_Take*, int, double, const double*)) \

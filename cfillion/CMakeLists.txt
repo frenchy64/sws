@@ -5,3 +5,7 @@ PRIVATE
   preview.cpp
   tempomarkerduplicator.cpp
 )
+
+if(SWS_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()

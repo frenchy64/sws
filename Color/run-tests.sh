@@ -18,7 +18,7 @@ cmake -S "$root" -B "$build_dir" \
   -DBUILD_SWS_PYTHON=OFF \
   -DCMAKE_BUILD_TYPE=Debug
 
-cmake --build "$build_dir" --target color_unit_tests --parallel
+cmake --build "$build_dir" --target color_unit_tests -j2 #--parallel
 
 build_dir="$(cd "$build_dir" && pwd)"
 cd "$build_dir/Color/tests"
