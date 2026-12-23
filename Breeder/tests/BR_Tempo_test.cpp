@@ -535,6 +535,44 @@ TEST_F(MoveTempoTest, ClosestModeMakesMovedTimeSigOnlyMarkerSetTempo) {
   EXPECT_EQ(std::vector<double>({2.5}), editCursorSets);
 }
 
+TEST_F(MoveTempoTest, ClosestModeKeepsTimeSigOnlyMarkerWithoutFollowingTempo) {
+  // "2.3 should not set tempo.RPP": bar 3 was removed, so bar 2 has no tempo
+  // marker after it and must stay time signature only
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 1},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 3},  // bar 2: time signature only
+  };
+  cursor = 4.0;
+  COMMAND_T ct = MakeCommand(3);
+  MoveTempo(&ct);
+
+  ASSERT_EQ(2u, points.size());
+  EXPECT_NEAR(60.0, points[0].bpm, 1e-6);  // bar 2 keeps its 4 quarter notes
+  EXPECT_NEAR(4.0, points[1].time, 1e-6);
+  EXPECT_EQ(3, points[1].partial);  // still time signature only
+  EXPECT_EQ(std::vector<double>({4.0}), editCursorSets);
+}
+
+TEST_F(MoveTempoTest, ClosestModeMovesTimeSigOnlyMarkersAfterwardsAsWell) {
+  // Time signature only markers after the moved one follow the previous tempo
+  // marker (bar 1) and keep their bar position
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 1},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 3},  // bar 2: time signature only
+      {4.0, 120.0, SQUARE, 0.0, false, 3},  // bar 3: time signature only
+  };
+  cursor = 2.5;
+  COMMAND_T ct = MakeCommand(3);
+  MoveTempo(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(96.0, points[0].bpm, 1e-6);
+  EXPECT_NEAR(2.5, points[1].time, 1e-6);
+  EXPECT_EQ(3, points[1].partial);
+  EXPECT_NEAR(5.0, points[2].time, 1e-6);  // bar 3 is 8 quarter notes = 5 s at 96 BPM
+  EXPECT_EQ(3, points[2].partial);
+}
+
 }  // namespace MoveTempo_tests
 
 namespace DeleteTempo_tests {
