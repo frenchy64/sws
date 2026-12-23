@@ -33,7 +33,8 @@ struct FakePoint {
   int shape;
   double bezier;
   bool selected;
-  int partial = 0;  // chunk flags word; bit 1 (&2) set = marker does not set tempo
+  int partial =
+      0;  // chunk flags word; bit 1 (&2) set = marker does not set tempo
 };
 
 COMMAND_T MakeCommand(int user) {
@@ -67,7 +68,8 @@ HWND FakeMouseGetDlgItem(HWND, int id) {
 }
 HWND FakeMouseGetParent(HWND) { return nullptr; }
 void FakeMouseGetCursorPos(POINT* pt) {
-  pt->x = static_cast<LONG>(std::lround((fakeCursorTime - fakeArrangeStart) * kArrangeZoom));
+  pt->x = static_cast<LONG>(
+      std::lround((fakeCursorTime - fakeArrangeStart) * kArrangeZoom));
   pt->y = 100;
 }
 void FakeMouseScreenToClient(HWND, POINT*) {}
@@ -514,7 +516,8 @@ TEST_F(MoveTempoTest, ClosestModeSkipsTimeSigOnlyMarkerWhenMovingToCursor) {
 
   ASSERT_EQ(3u, points.size());
   EXPECT_NEAR(60.0, points[0].bpm, 1e-6);
-  // Bar 2 keeps its bar position (4 quarter notes = 4 s at 60 BPM), as in "2.1 problem.RPP"
+  // Bar 2 keeps its bar position (4 quarter notes = 4 s at 60 BPM), as in "2.1
+  // problem.RPP"
   EXPECT_NEAR(4.0, points[1].time, 1e-6);
   EXPECT_NEAR(60.0, points[1].bpm, 1e-6);
   EXPECT_NEAR(8.0, points[2].time, 1e-6);
@@ -545,9 +548,10 @@ TEST_F(MoveTempoTest, ClosestModeMakesMovedTimeSigOnlyMarkerSetTempo) {
   EXPECT_EQ(std::vector<double>({2.5}), editCursorSets);
 }
 
-TEST_F(MoveTempoTest, ClosestModeKeepsTimeSigOnlyMarkerWithoutFollowingTempo) {
-  // "2.3 should not set tempo.RPP": bar 3 was removed, so bar 2 has no tempo
-  // marker after it and must stay time signature only
+TEST_F(MoveTempoTest, ClosestModeMovedTimeSigOnlyMarkerAlwaysSetsTempo) {
+  // "2.3 should not set tempo.RPP" is superseded: a moved time signature only
+  // marker always sets tempo, even with no tempo marker after it, so it stays
+  // put when a later grid line is moved
   points = {
       {0.0, 120.0, SQUARE, 0.0, false, 1},  // bar 1: sets tempo
       {2.0, 120.0, SQUARE, 0.0, false, 3},  // bar 2: time signature only
@@ -559,13 +563,36 @@ TEST_F(MoveTempoTest, ClosestModeKeepsTimeSigOnlyMarkerWithoutFollowingTempo) {
   ASSERT_EQ(2u, points.size());
   EXPECT_NEAR(60.0, points[0].bpm, 1e-6);  // bar 2 keeps its 4 quarter notes
   EXPECT_NEAR(4.0, points[1].time, 1e-6);
-  EXPECT_EQ(3, points[1].partial);  // still time signature only
+  EXPECT_EQ(1, points[1].partial);  // sets tempo
   EXPECT_EQ(std::vector<double>({4.0}), editCursorSets);
 }
 
+TEST_F(MoveTempoTest,
+       ClosestModeMovedTimeSigOnlyMarkerStaysPutWhenLaterGridMoves) {
+  // Bar 2 sets tempo once moved, so moving bar 3 later must not move bar 2
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 1},  // bar 1: sets tempo
+      {2.0, 120.0, SQUARE, 0.0, false, 3},  // bar 2: time signature only
+      {4.0, 120.0, SQUARE, 0.0, false, 0},  // bar 3: sets tempo
+  };
+  cursor = 2.5;
+  COMMAND_T ct = MakeCommand(3);
+  MoveTempo(&ct);
+  const double movedBar2Time = points[1].time;
+
+  cursor = 5.0;
+  ct = MakeCommand(3);
+  MoveTempo(&ct);
+
+  ASSERT_EQ(3u, points.size());
+  EXPECT_NEAR(2.5, movedBar2Time, 1e-6);
+  EXPECT_NEAR(movedBar2Time, points[1].time, 1e-6);
+  EXPECT_EQ(1, points[1].partial);
+}
+
 TEST_F(MoveTempoTest, ClosestModeMovesTimeSigOnlyMarkersAfterwardsAsWell) {
-  // Time signature only markers after the moved one follow the previous tempo
-  // marker (bar 1) and keep their bar position
+  // Time signature only markers after the moved one keep their bar position
+  // in the segment that the moved marker now sets
   points = {
       {0.0, 120.0, SQUARE, 0.0, false, 1},  // bar 1: sets tempo
       {2.0, 120.0, SQUARE, 0.0, false, 3},  // bar 2: time signature only
@@ -578,8 +605,9 @@ TEST_F(MoveTempoTest, ClosestModeMovesTimeSigOnlyMarkersAfterwardsAsWell) {
   ASSERT_EQ(3u, points.size());
   EXPECT_NEAR(96.0, points[0].bpm, 1e-6);
   EXPECT_NEAR(2.5, points[1].time, 1e-6);
-  EXPECT_EQ(3, points[1].partial);
-  EXPECT_NEAR(5.0, points[2].time, 1e-6);  // bar 3 is 8 quarter notes = 5 s at 96 BPM
+  EXPECT_EQ(1, points[1].partial);
+  EXPECT_NEAR(4.5, points[2].time,
+              1e-6);  // bar 3 is 4 quarter notes after bar 2 at 120 BPM
   EXPECT_EQ(3, points[2].partial);
 }
 
@@ -918,7 +946,8 @@ class MoveGridToMouseTest : public TempoTest {
 
 TEST_F(MoveGridToMouseTest,
        DraggingGridOnTempoMarkerChangesTempoBeforeTimeSigOnlyMarker) {
-  // Bar 2 is time signature only, so the tempo of bar 3's segment comes from bar 1
+  // Bar 2 is time signature only, so the tempo of bar 3's segment comes from
+  // bar 1
   points = {
       {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: sets tempo
       {2.0, 120.0, LINEAR, 0.0, false, 2},  // bar 2: time signature only
@@ -941,7 +970,8 @@ TEST_F(MoveGridToMouseTest,
   EXPECT_DOUBLE_EQ(120.0, points[2].bpm);
 }
 
-TEST_F(MoveGridToMouseTest, DraggingLockedMarkerBeforeBar1AndBackCreatesNoNewPoint) {
+TEST_F(MoveGridToMouseTest,
+       DraggingLockedMarkerBeforeBar1AndBackCreatesNoNewPoint) {
   // "2.4 extra point created.RPP": the arrange is scrolled so negative time is
   // visible. Grabbing bar 2 without moving it must keep bar 2 locked, so
   // dragging before bar 1 and back right moves bar 2 instead of creating a new
@@ -966,7 +996,8 @@ TEST_F(MoveGridToMouseTest, DraggingLockedMarkerBeforeBar1AndBackCreatesNoNewPoi
   EXPECT_NEAR(120.0 * 2.0 / 1.0, points[0].bpm, 1e-6);
 }
 
-TEST_F(MoveGridToMouseTest, DraggingLockedMarkerIntoTcpAndBackCreatesNoNewPoint) {
+TEST_F(MoveGridToMouseTest,
+       DraggingLockedMarkerIntoTcpAndBackCreatesNoNewPoint) {
   // Dragging over the TCP (outside the arrange) must not end the action or
   // release the grabbed marker, otherwise moving back right creates a new one
   points = {

@@ -148,17 +148,16 @@ static bool MoveTempo (BR_Envelope& tempoMap, int id, double timeDiff, bool chec
 	// Set previous point
 	tempoMap.SetPoint(id1, NULL, &Nb1, NULL, NULL);
 
-	// A time signature only marker only starts setting tempo if a tempo marker follows it, otherwise it keeps following the previous tempo
-	const bool setsTempoAfter = setsTempo || P3;
+	// Set current point (a time signature only marker that gets moved takes the tempo of its segment)
 	tempoMap.SetPoint(id, &Nt2, &Nb2, NULL, NULL);
-	if (!setsTempo && P3)
+	if (!setsTempo)
 		tempoMap.SetSetsTempo(id, true);
 
 	// Time signature only markers in the changed square segments (must use the old t1/t2/b1/b2 values)
 	if (s1 == SQUARE)
 		KeepBarPosition(tempoMap, id1 + 1, id, t1, b1, t1, Nb1);
 	if (s2 == SQUARE)
-		KeepBarPosition(tempoMap, id + 1, (id3 == -1) ? tempoMap.CountPoints() : id3, t2, b2, Nt2, (setsTempoAfter) ? Nb2 : Nb1);
+		KeepBarPosition(tempoMap, id + 1, (id3 == -1) ? tempoMap.CountPoints() : id3, t2, b2, Nt2, Nb2);
 
 	return true;
 }
