@@ -1298,7 +1298,8 @@ TEST_F(MoveGridToMouseTest, DraggingSelectedTempoMarkersMovesThemAsGroup) {
   };
   COMMAND_T ct = MakeCommand(0);
 
-  fakeCursorTime = 2.0;  // grabs bar 2, the selected marker closest to the mouse
+  fakeCursorTime =
+      2.0;  // inside the group, which then moves relative to the mouse
   MoveGridToMouse(&ct);
   fakeCursorTime = 2.5;
   MoveGridToMouse(&ct);
@@ -1311,6 +1312,69 @@ TEST_F(MoveGridToMouseTest, DraggingSelectedTempoMarkersMovesThemAsGroup) {
   EXPECT_NEAR(160.0, points[2].bpm, 1e-6);
   EXPECT_NEAR(6.0, points[3].time, 1e-6);
   EXPECT_NEAR(120.0, points[3].bpm, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest, DraggingSelectedTempoMarkersStartsRelativeToMouse) {
+  // The mouse is inside the selected group (bars 2 to 3), so the group doesn't
+  // jump to it: the first call leaves the map alone and later moves are
+  // relative
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: anchor
+      {2.0, 120.0, SQUARE, 0.0, true, 0},   // bar 2: moved
+      {4.0, 120.0, SQUARE, 0.0, true, 0},   // bar 3: moved
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // bar 4: anchor
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 3.0;
+  MoveGridToMouse(&ct);
+  ASSERT_EQ(4u, points.size());
+  EXPECT_NEAR(2.0, points[1].time, 1e-6);
+  EXPECT_NEAR(4.0, points[2].time, 1e-6);
+
+  fakeCursorTime = 3.25;
+  MoveGridToMouse(&ct);
+  EXPECT_NEAR(2.25, points[1].time, 1e-6);
+  EXPECT_NEAR(4.25, points[2].time, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest,
+       DraggingSelectedTempoMarkersBeforeGroupJumpsEarliest) {
+  // The mouse is before the selected group (bars 2 to 3): bar 2 jumps to it and
+  // the group keeps its spacing
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: anchor
+      {2.0, 120.0, SQUARE, 0.0, true, 0},   // bar 2: moved
+      {4.0, 120.0, SQUARE, 0.0, true, 0},   // bar 3: moved
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // bar 4: anchor
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 1.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(4u, points.size());
+  EXPECT_NEAR(1.0, points[1].time, 1e-6);
+  EXPECT_NEAR(3.0, points[2].time, 1e-6);
+}
+
+TEST_F(MoveGridToMouseTest, DraggingSelectedTempoMarkersAfterGroupJumpsLatest) {
+  // The mouse is after the selected group (bars 2 to 3): bar 3 jumps to it and
+  // bar 2 follows, keeping the group's spacing
+  points = {
+      {0.0, 120.0, SQUARE, 0.0, false, 0},  // bar 1: anchor
+      {2.0, 120.0, SQUARE, 0.0, true, 0},   // bar 2: moved
+      {4.0, 120.0, SQUARE, 0.0, true, 0},   // bar 3: moved
+      {6.0, 120.0, SQUARE, 0.0, false, 0},  // bar 4: anchor
+  };
+  COMMAND_T ct = MakeCommand(0);
+
+  fakeCursorTime = 5.0;
+  MoveGridToMouse(&ct);
+
+  ASSERT_EQ(4u, points.size());
+  EXPECT_NEAR(3.0, points[1].time, 1e-6);
+  EXPECT_NEAR(5.0, points[2].time, 1e-6);
 }
 
 TEST_F(MoveGridToMouseTest,

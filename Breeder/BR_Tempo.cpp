@@ -101,25 +101,21 @@ static int FindEarliestSelectedTempo (BR_Envelope& tempoMap, bool allowTimeSigOn
 	return earliestId;
 }
 
-// Selected tempo marker closest to position, -1 if nothing is selected
-static int FindClosestSelectedTempo (BR_Envelope& tempoMap, double position)
+// Time range covered by the selected tempo markers
+static void GetSelectedTempoSpan (BR_Envelope& tempoMap, double& first, double& last)
 {
-	int closestId = -1;
-	double closestDist = 0;
+	first = 0;
+	last = 0;
+	bool found = false;
 	for (int i = 0; i < tempoMap.CountSelected(); ++i)
 	{
-		const int id = tempoMap.GetSelected(i);
 		double t;
-		if (!tempoMap.GetPoint(id, &t, NULL, NULL, NULL))
+		if (!tempoMap.GetPoint(tempoMap.GetSelected(i), &t, NULL, NULL, NULL))
 			continue;
-		const double dist = fabs(t - position);
-		if (closestId < 0 || dist < closestDist)
-		{
-			closestId = id;
-			closestDist = dist;
-		}
+		if (!found || t < first) first = t;
+		if (!found || t > last)  last = t;
+		found = true;
 	}
-	return closestId;
 }
 
 // Creates a time signature only marker at position. It takes its shape from the previous marker that sets tempo. Returns -1 on failure
@@ -736,32 +732,35 @@ void MoveGridToMouse (COMMAND_T* ct)
 			grid = ((int)ct->user == 1) ? (GetClosestGridLine(mousePosition)) : (GetClosestMeasureGridLine(mousePosition));
 			targetId = g_moveGridTempoMap->Find(grid, MIN_TEMPO_DIST);
 		}
-		// Find closest tempo marker, or the selected ones: several move together (grabbed at the one closest to the mouse), a single one is moved
+		// Find closest tempo marker, or the selected ones which move together as a group
 		else
 		{
 			const int selectedCount = ((int)ct->user == 0) ? g_moveGridTempoMap->CountSelected() : 0;
-			if (selectedCount > 1)
+			selectionMove = selectedCount > 1;
+			if (selectionMove)
 			{
-				targetId = FindClosestSelectedTempo(*g_moveGridTempoMap, mousePosition);
-				selectionMove = true;
+				// Inside the selected group, it moves relative to the mouse. Outside, its earliest/latest marker jumps to the mouse
+				double first, last;
+				GetSelectedTempoSpan(*g_moveGridTempoMap, first, last);
+				grid = (mousePosition < first) ? first : (mousePosition > last) ? last : mousePosition;
+				targetId = 0; // unused for group moves
 			}
-			else if (selectedCount == 1)
-				targetId = g_moveGridTempoMap->GetSelected(0);
 			else
 			{
-				targetId = g_moveGridTempoMap->FindClosest(mousePosition);
-				if (targetId ==0) ++targetId;
+				targetId = (selectedCount == 1) ? g_moveGridTempoMap->GetSelected(0) : g_moveGridTempoMap->FindClosest(mousePosition);
+				if (selectedCount == 0 && targetId == 0)
+					++targetId;
+				if (!g_moveGridTempoMap->ValidateId(targetId))
+					return;
+				// Markers before the anchor can't be moved relative to it, unless the anchor is the edit cursor
+				if (s_anchorId >= 0 && (targetId == s_anchorId || (targetId < s_anchorId && (int)ct->user != 5)))
+					return;
+				g_moveGridTempoMap->GetPoint(targetId, &grid, NULL, NULL, NULL);
 			}
-			if (!g_moveGridTempoMap->ValidateId(targetId))
-				return;
-			// Markers before the anchor can't be moved relative to it, unless the anchor is the edit cursor
-			if (s_anchorId >= 0 && (targetId == s_anchorId || (targetId < s_anchorId && (int)ct->user != 5)))
-				return;
-			g_moveGridTempoMap->GetPoint(targetId, &grid, NULL, NULL, NULL);
 		}
 
-		// No tempo marker on grid, create it (skip if moving closest tempo marker)
-		if (!g_moveGridTempoMap->ValidateId(targetId))
+		// No tempo marker on grid, create it (skip if moving closest tempo marker or a group)
+		if (!selectionMove && !g_moveGridTempoMap->ValidateId(targetId))
 		{
 			const int createdId = CreateTempoPointAt(*g_moveGridTempoMap, grid);
 			if (createdId >= 0)
