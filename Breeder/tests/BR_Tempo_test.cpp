@@ -1,0 +1,732 @@
+// Must precede the SWS headers; clang-format would move it below them.
+// clang-format off
+#include "stdafx.h"
+// clang-format on
+
+#include "Breeder/BR_Tempo.h"
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "Breeder/BR_EnvelopeUtil.h"
+#include "Breeder/BR_Util.h"
+#include "ReaperApiMock.h"
+#include "SharedStubs.h"
+
+namespace {
+
+TrackEnvelope* const kTempoEnv = reinterpret_cast<TrackEnvelope*>(0x1000);
+MediaTrack* const kMaster = reinterpret_cast<MediaTrack*>(0x1001);
+
+struct FakePoint {
+  double time;
+  double bpm;
+  int shape;
+  double bezier;
+  bool selected;
+};
+
+COMMAND_T MakeCommand(int user) {
+  COMMAND_T ct = {};
+  ct.user = user;
+  ct.accel.desc = "SWS/BR: test";
+  return ct;
+}
+
+std::vector<HWND> destroyedWindows;
+std::vector<std::string> shellExecuteUrls;
+
+extern "C" {
+int FakeMessageBox(HWND, const char*, const char*, int) { return IDYES; }
+void FakeDestroyWindow(HWND hwnd) { destroyedWindows.push_back(hwnd); }
+BOOL FakeShellExecute(HWND, const char*, const char* url, const char*,
+                      const char*, int) {
+  shellExecuteUrls.push_back(url);
+  return TRUE;
+}
+void FakeRefreshToolbar(int) {}
+DWORD FakeTempoGetPrivateProfileString(const char*, const char*,
+                                       const char* def, char* ret, int retsize,
+                                       const char*) {
+  std::snprintf(ret, retsize, "%s", def);
+  return static_cast<DWORD>(std::strlen(ret));
+}
+}
+
+// Fake tempo map on the master track. Points are kept in `points`, with the
+// first point at time 0 as REAPER requires. Edits go through the same
+// envelope API that BR_Envelope uses, so Commit() writes back into `points`.
+class TempoTest : public testing::Test {
+ protected:
+  void SetUp() override {
+    using testing::_;
+    using testing::Return;
+    using testing::StrEq;
+
+    ResetLocalizedDialogs();
+    InstallFakeSwellDialogs();
+    destroyedWindows.clear();
+    shellExecuteUrls.clear();
+    shellExecuteUrls.clear();
+    MessageBox = &FakeMessageBox;
+    DestroyWindow = &FakeDestroyWindow;
+    ShellExecute = &FakeShellExecute;
+    RefreshToolbar = &FakeRefreshToolbar;
+    savedGetPrivateProfileString = GetPrivateProfileString;
+    GetPrivateProfileString = &FakeTempoGetPrivateProfileString;
+    ON_CALL(reaper, get_ini_file()).WillByDefault(Return("unused.ini"));
+
+    points = {
+
+        {0.0, 120.0, 0, 0.0, false},
+        {1.0, 120.0, 0, 0.0, false},
+        {2.0, 120.0, 0, 0.0, false},
+        {4.0, 120.0, 0, 0.0, false},
+    };
+    SetConfigVar(configVars, "envclicksegmode", 0);
+    SetConfigVar(configVars, "pooledenvs", 0);
+    SetConfigVar(configVars, "tempoenvtimelock", 0);
+    SetConfigVar(configVars, "itemtimelock", 0);
+
+    ON_CALL(reaper, CSurf_TrackFromID(0, false)).WillByDefault(Return(kMaster));
+    ON_CALL(reaper, GetTrackEnvelopeByName(kMaster, StrEq("Tempo map")))
+        .WillByDefault(Return(kTempoEnv));
+
+    ON_CALL(reaper, CountEnvelopePoints(_))
+        .WillByDefault(
+            [this](TrackEnvelope*) { return static_cast<int>(points.size()); });
+
+    ON_CALL(reaper, GetEnvelopePoint(_, _, _, _, _, _, _))
+        .WillByDefault([this](TrackEnvelope*, int idx, double* time,
+                              double* value, int* shape, double* bezier,
+                              bool* selected) {
+          if (idx < 0 || idx >= static_cast<int>(points.size())) return false;
+          const FakePoint& p = points[idx];
+          if (time) *time = p.time;
+          if (value) *value = p.bpm;
+          if (shape) *shape = p.shape;
+          if (bezier) *bezier = p.bezier;
+          if (selected) *selected = p.selected;
+          return true;
+        });
+
+    ON_CALL(reaper, SetEnvelopePoint(_, _, _, _, _, _, _, _))
+        .WillByDefault([this](TrackEnvelope*, int idx, double* time,
+                              double* value, int* shape, double* bezier,
+                              bool* selected, bool*) {
+          if (idx < 0 || idx >= static_cast<int>(points.size())) return false;
+          FakePoint& p = points[idx];
+          if (time) p.time = *time;
+          if (value) p.bpm = *value;
+          if (shape) p.shape = *shape;
+          if (bezier) p.bezier = *bezier;
+          if (selected) p.selected = *selected;
+          return true;
+        });
+
+    ON_CALL(reaper, InsertEnvelopePoint(_, _, _, _, _, _, _))
+        .WillByDefault([this](TrackEnvelope*, double time, double value,
+                              int shape, double bezier, bool selected, bool*) {
+          points.push_back({time, value, shape, bezier, selected});
+          return true;
+        });
+
+    ON_CALL(reaper, DeleteEnvelopePointRange(_, _, _))
+        .WillByDefault([this](TrackEnvelope*, double start, double end) {
+          points.erase(std::remove_if(points.begin(), points.end(),
+                                      [&](const FakePoint& p) {
+                                        return p.time >= start && p.time <= end;
+                                      }),
+                       points.end());
+          return true;
+        });
+
+    ON_CALL(reaper, Envelope_SortPoints(_))
+        .WillByDefault([this](TrackEnvelope*) {
+          std::stable_sort(points.begin(), points.end(),
+                           [](const FakePoint& a, const FakePoint& b) {
+                             return a.time < b.time;
+                           });
+          return true;
+        });
+
+    ON_CALL(reaper, CountTempoTimeSigMarkers(_))
+        .WillByDefault(
+            [this](ReaProject*) { return static_cast<int>(points.size()); });
+
+    ON_CALL(reaper, GetTempoTimeSigMarker(_, _, _, _, _, _, _, _, _))
+        .WillByDefault([this](ReaProject*, int idx, double* timepos, int*,
+                              double*, double* bpm, int* num, int* denom,
+                              bool* linear) {
+          if (idx < 0 || idx >= static_cast<int>(points.size())) return false;
+          if (timepos) *timepos = points[idx].time;
+          if (bpm) *bpm = points[idx].bpm;
+          if (num) *num = 4;
+          if (denom) *denom = 4;
+          if (linear) *linear = points[idx].shape == LINEAR;
+          return true;
+        });
+
+    ON_CALL(reaper, GetCursorPositionEx(_)).WillByDefault([this](ReaProject*) {
+      return cursor;
+    });
+    ON_CALL(reaper, GetPlayPositionEx(_)).WillByDefault([this](ReaProject*) {
+      return playPosition;
+    });
+    ON_CALL(reaper, SetEditCurPos2(_, _, _, _))
+        .WillByDefault([this](ReaProject*, double time, bool, bool) {
+          editCursorSets.push_back(time);
+        });
+
+    ON_CALL(reaper, TimeMap_timeToQN_abs(_, _))
+        .WillByDefault([](ReaProject*, double time) { return time; });
+    ON_CALL(reaper, TimeMap_QNToTime_abs(_, _))
+        .WillByDefault([](ReaProject*, double qn) { return qn; });
+    ON_CALL(reaper, TimeMap_timeToQN(_)).WillByDefault([](double time) {
+      return time;
+    });
+
+    // The tempo map's points are read and written as PT lines of its chunk
+    ON_CALL(reaper, GetSetObjectState(_, _))
+        .WillByDefault([this](void*, const char* chunk) -> char* {
+          if (chunk && *chunk == '\0') {
+            std::string state = SerializeChunk();
+            char* copy = static_cast<char*>(std::malloc(state.size() + 1));
+            std::memcpy(copy, state.c_str(), state.size() + 1);
+            return copy;
+          }
+          ParseChunk(chunk);
+          return nullptr;
+        });
+    ON_CALL(reaper, FreeHeapPtr(_)).WillByDefault([](void* ptr) {
+      std::free(ptr);
+    });
+
+    ON_CALL(reaper, get_config_var(_, _))
+        .WillByDefault([this](const char* name, int* size) -> void* {
+          auto dbl = doubleConfigVars.find(name);
+          if (dbl != doubleConfigVars.end()) {
+            if (size) *size = sizeof(double);
+            return &dbl->second;
+          }
+          if (size) *size = sizeof(int);
+          return &configVars[name];
+        });
+
+    // A grid line every 2 quarter notes, i.e. every second at 120 BPM
+    doubleConfigVars["projgriddiv"] = 2.0;
+
+    ON_CALL(reaper, TimeMap_timeToQN(_)).WillByDefault([this](double time) {
+      return TimeToQN(time);
+    });
+    ON_CALL(reaper, TimeMap_timeToQN_abs(_, _))
+        .WillByDefault(
+            [this](ReaProject*, double time) { return TimeToQN(time); });
+    ON_CALL(reaper, TimeMap_QNToTime(_)).WillByDefault([this](double qn) {
+      return QNToTime(qn);
+    });
+    ON_CALL(reaper, TimeMap_QNToTime_abs(_, _))
+        .WillByDefault([this](ReaProject*, double qn) { return QNToTime(qn); });
+    ON_CALL(reaper, TimeMap2_timeToBeats(_, _, _, _, _, _))
+        .WillByDefault([this](ReaProject*, double time, int* measures, int* cml,
+                              double* fullBeats, int* cdenom) {
+          const double qn = TimeToQN(time);
+          if (measures) *measures = static_cast<int>(std::floor(qn / 4));
+          if (cml) *cml = 4;
+          if (fullBeats) *fullBeats = qn;
+          if (cdenom) *cdenom = 4;
+          return std::fmod(qn, 4.0);
+        });
+    ON_CALL(reaper, TimeMap_GetTimeSigAtTime(_, _, _, _, _))
+        .WillByDefault([](ReaProject*, double, int* num, int* den, double*) {
+          if (num) *num = 4;
+          if (den) *den = 4;
+        });
+    ON_CALL(reaper, TimeMap2_beatsToTime(_, _, _))
+        .WillByDefault([this](ReaProject*, double beats, const int* measures) {
+          return QNToTime((measures ? *measures * 4.0 : 0.0) + beats);
+        });
+    ON_CALL(reaper, SnapToGrid(_, _))
+        .WillByDefault([this](ReaProject*, double time) {
+          auto grid = doubleConfigVars.find("projgriddiv");
+          const double div =
+              grid != doubleConfigVars.end() ? grid->second : MAX_GRID_DIV;
+          return QNToTime(std::round(TimeToQN(time) / div) * div);
+        });
+
+    ReaperApiMock::Install(reaper);
+  }
+
+  void TearDown() override {
+    MessageBox = nullptr;
+    DestroyWindow = nullptr;
+    ShellExecute = nullptr;
+    RefreshToolbar = nullptr;
+    GetPrivateProfileString = savedGetPrivateProfileString;
+    UninstallFakeSwellDialogs();
+    ReaperApiMock::Uninstall();
+  }
+
+  // Quarter-note position of a time on the fake tempo map. Each point's bpm
+  // holds until the next point.
+  double TimeToQN(double time) const {
+    double qn = 0;
+    for (size_t i = 0; i < points.size(); ++i) {
+      const double start = points[i].time;
+      if (time <= start) break;
+      const double end =
+          i + 1 < points.size() ? std::min(time, points[i + 1].time) : time;
+      qn += (end - start) * points[i].bpm / 60.0;
+    }
+    return qn;
+  }
+
+  double QNToTime(double qn) const {
+    for (size_t i = 0; i + 1 < points.size(); ++i) {
+      const double segQN =
+          (points[i + 1].time - points[i].time) * points[i].bpm / 60.0;
+      if (qn <= segQN) return points[i].time + qn * 60.0 / points[i].bpm;
+      qn -= segQN;
+    }
+    const FakePoint& last = points.back();
+    return last.time + qn * 60.0 / last.bpm;
+  }
+
+  std::vector<double> Times() const {
+    std::vector<double> times;
+    for (const FakePoint& p : points) times.push_back(p.time);
+    return times;
+  }
+
+  void SelectPoints(std::vector<int> ids) {
+    for (int id : ids) points[id].selected = true;
+  }
+
+  // Chunk line format matches BR_Envelope::EnvPoint: "PT time value shape sig
+  // flags partial bezier "tempoStr" metronome1 metronome2"
+  std::string SerializeChunk() const {
+    std::string chunk = "<TEMPOENVEX\nACT 0 -1\nVIS 1 0 1\nLANEHEIGHT 0 0\n";
+    char line[256];
+    for (const FakePoint& p : points) {
+      std::snprintf(line, sizeof(line),
+                    "PT %.12f %.10f %d 0 %d 0 %.8f \"\" 0 0\n", p.time, p.bpm,
+                    p.shape, p.selected ? 1 : 0, p.bezier);
+      chunk += line;
+    }
+    return chunk + ">";
+  }
+
+  void ParseChunk(const char* chunk) {
+    std::vector<FakePoint> parsed;
+    std::string state(chunk);
+    size_t start = 0;
+    while (start < state.size()) {
+      size_t end = state.find('\n', start);
+      if (end == std::string::npos) end = state.size();
+      std::string line = state.substr(start, end - start);
+      start = end + 1;
+      FakePoint p{};
+      int shape = 0, flags = 0;
+      if (std::sscanf(line.c_str(), "PT %lf %lf %d %*d %d %*d %lf", &p.time,
+                      &p.bpm, &shape, &flags, &p.bezier) == 5) {
+        p.shape = shape;
+        p.selected = (flags & 1) == 1;
+        parsed.push_back(p);
+      }
+    }
+    // REAPER keeps envelope points sorted by time
+    std::stable_sort(
+        parsed.begin(), parsed.end(),
+        [](const FakePoint& a, const FakePoint& b) { return a.time < b.time; });
+    points = parsed;
+  }
+
+  testing::NiceMock<ReaperApiMock> reaper;
+  std::vector<FakePoint> points;
+  ConfigVarMap configVars;
+  std::map<std::string, double> doubleConfigVars;
+  decltype(GetPrivateProfileString) savedGetPrivateProfileString = nullptr;
+  std::vector<double> editCursorSets;
+  double cursor = 0;
+  double playPosition = 0;
+};
+
+}  // namespace
+
+namespace MoveGridToMouseInit_tests {
+
+TEST_F(TempoTest, RegistersThreeContinuousActions) {
+  std::vector<std::string> ids;
+  int nextCmd = 1000;
+  ON_CALL(reaper, plugin_register(testing::StrEq("command_id"), testing::_))
+      .WillByDefault([&](const char*, void* id) {
+        ids.push_back(static_cast<const char*>(id));
+        return nextCmd++;
+      });
+  ON_CALL(reaper, plugin_register(testing::StrEq("gaccel"), testing::_))
+      .WillByDefault(testing::Return(1));
+
+  MoveGridToMouseInit();
+  EXPECT_THAT(ids, testing::ElementsAre("BR_MOVE_CLOSEST_TEMPO_MOUSE",
+                                        "BR_MOVE_GRID_TO_MOUSE",
+                                        "BR_MOVE_M_GRID_TO_MOUSE"));
+}
+
+}  // namespace MoveGridToMouseInit_tests
+
+namespace MoveGridToEditPlayCursor_tests {
+
+using MoveGridToEditPlayCursorTest = TempoTest;
+
+TEST_F(MoveGridToEditPlayCursorTest, CursorOnGridLeavesMapUnchanged) {
+  cursor = 2.0;
+  COMMAND_T ct = MakeCommand(0);
+  MoveGridToEditPlayCursor(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());
+  EXPECT_TRUE(editCursorSets.empty());
+}
+
+TEST_F(MoveGridToEditPlayCursorTest,
+       MovesClosestMarkerToCursorAndMovesEditCursor) {
+  points[2].bpm =
+      100;       // a legal move needs the neighbours' BPMs to stay in range
+  cursor = 1.8;  // closest grid line is 2.0, so the marker at 2.0 moves to 1.8
+  COMMAND_T ct = MakeCommand(0);
+  MoveGridToEditPlayCursor(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 1.8, 4}), Times());
+  EXPECT_EQ(std::vector<double>({1.8}), editCursorSets);
+}
+
+TEST_F(MoveGridToEditPlayCursorTest, PlayCursorDoesNotMoveEditCursor) {
+  points[2].bpm = 100;
+  ON_CALL(reaper, GetPlayStateEx(testing::_)).WillByDefault(testing::Return(1));
+  playPosition = 1.8;
+  COMMAND_T ct = MakeCommand(1);
+  MoveGridToEditPlayCursor(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 1.8, 4}), Times());
+  EXPECT_TRUE(editCursorSets.empty());
+}
+
+}  // namespace MoveGridToEditPlayCursor_tests
+
+namespace MoveTempo_tests {
+
+using MoveTempoTest = TempoTest;
+
+TEST_F(MoveTempoTest, NoSelectionDoesNothing) {
+  COMMAND_T ct = MakeCommand(10000);
+  MoveTempo(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());
+}
+
+TEST_F(MoveTempoTest, EmptyMapDoesNothing) {
+  points.clear();
+  COMMAND_T ct = MakeCommand(10000);
+  MoveTempo(&ct);
+  EXPECT_TRUE(points.empty());
+}
+
+TEST_F(MoveTempoTest, ShiftsSelectedMarkersByUserAmount) {
+  points[2].bpm = 100;
+  SelectPoints({2});
+  COMMAND_T ct = MakeCommand(-2000);  // tDiff = user / 10000 = -0.2 s
+  MoveTempo(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 1.8, 4}), Times());
+}
+
+TEST_F(MoveTempoTest, FirstPointIsNeverMoved) {
+  SelectPoints({0});
+  COMMAND_T ct = MakeCommand(-1000);
+  MoveTempo(&ct);
+  EXPECT_DOUBLE_EQ(0.0, points[0].time);
+}
+
+TEST_F(MoveTempoTest, ClosestModeMovesNearestMarkerToCursor) {
+  points[2].bpm = 100;
+  cursor = 1.8;
+  COMMAND_T ct = MakeCommand(3);
+  MoveTempo(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 1.8, 4}), Times());
+  EXPECT_EQ(std::vector<double>({1.8}), editCursorSets);
+}
+
+}  // namespace MoveTempo_tests
+
+namespace DeleteTempo_tests {
+
+using DeleteTempoTest = TempoTest;
+
+TEST_F(DeleteTempoTest, RemovesSelectedMarkersExceptFirst) {
+  SelectPoints({0, 2});
+  COMMAND_T ct = MakeCommand(0);
+  DeleteTempo(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 4}), Times());
+}
+
+TEST_F(DeleteTempoTest, NothingSelectedDoesNothing) {
+  COMMAND_T ct = MakeCommand(0);
+  DeleteTempo(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());
+}
+
+TEST_F(DeleteTempoTest, LockedMapIsNotChanged) {
+  SelectPoints({2});
+  SetEnvelopesLocked(configVars, true);
+  COMMAND_T ct = MakeCommand(0);
+  DeleteTempo(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());
+}
+
+}  // namespace DeleteTempo_tests
+
+namespace DeleteTempoPreserveItems_tests {
+
+using DeleteTempoPreserveItemsTest = TempoTest;
+
+TEST_F(DeleteTempoPreserveItemsTest, NothingSelectedDoesNothing) {
+  COMMAND_T ct = MakeCommand(0);
+  DeleteTempoPreserveItems(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());
+}
+
+TEST_F(DeleteTempoPreserveItemsTest, RemovesSelectedMarkers) {
+  SelectPoints({2});
+  COMMAND_T ct = MakeCommand(0);
+  DeleteTempoPreserveItems(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 4}), Times());
+}
+
+}  // namespace DeleteTempoPreserveItems_tests
+
+namespace TempoAtGrid_tests {
+
+using testing::_;
+using testing::Return;
+
+// Stretch markers are written through the REAPER take API, so the fixture
+// provides one item from 0 to 10 s at unit playrate. Markers therefore land at
+// their grid positions.
+class FakePcmSource : public PCM_source {
+ public:
+  PCM_source* Duplicate() override { return nullptr; }
+  bool IsAvailable() override { return true; }
+  const char* GetType() override { return "WAVE"; }
+  bool SetFileName(const char*) override { return false; }
+  int GetNumChannels() override { return 2; }
+  double GetSampleRate() override { return 44100; }
+  double GetLength() override { return 10; }
+  int PropertiesWindow(HWND) override { return 0; }
+  void GetSamples(PCM_source_transfer_t*) override {}
+  void GetPeakInfo(PCM_source_peaktransfer_t*) override {}
+  void SaveState(ProjectStateContext*) override {}
+  int LoadState(const char*, ProjectStateContext*) override { return -1; }
+  void Peaks_Clear(bool) override {}
+  int PeaksBuild_Begin() override { return 0; }
+  int PeaksBuild_Run() override { return 0; }
+  void PeaksBuild_Finish() override {}
+};
+
+class TempoAtGridTest : public TempoTest {
+ protected:
+  void SetUp() override {
+    TempoTest::SetUp();
+    ON_CALL(reaper, CountMediaItems(_)).WillByDefault(Return(1));
+    ON_CALL(reaper, GetMediaItem(_, 0)).WillByDefault(Return(item));
+    ON_CALL(reaper, CountTakes(item)).WillByDefault(Return(1));
+    ON_CALL(reaper, GetMediaItemTake(item, 0)).WillByDefault(Return(take));
+    ON_CALL(reaper, GetMediaItemTake_Source(take))
+        .WillByDefault(Return(&source));
+    ON_CALL(reaper, GetMediaItemTakeInfo_Value(take, _))
+        .WillByDefault(Return(1.0));
+    ON_CALL(reaper, GetMediaItemInfo_Value(item, _))
+        .WillByDefault([](MediaItem*, const char* name) {
+          return std::strcmp(name, "D_LENGTH") == 0 ? 10.0 : 0.0;
+        });
+  }
+
+  int itemTag = 0;
+  int takeTag = 0;
+  MediaItem* item = reinterpret_cast<MediaItem*>(&itemTag);
+  MediaItem_Take* take = reinterpret_cast<MediaItem_Take*>(&takeTag);
+  FakePcmSource source;
+};
+
+TEST_F(TempoAtGridTest, NothingSelectedDoesNothing) {
+  EXPECT_CALL(reaper, SetTakeStretchMarker(_, _, _, _)).Times(0);
+  COMMAND_T ct = MakeCommand(0);
+  TempoAtGrid(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());
+}
+
+TEST_F(TempoAtGridTest, AddsMarkersOnGridLinesInsideSelectedSegment) {
+  EXPECT_CALL(reaper, SetTakeStretchMarker(take, -1, testing::DoubleEq(3.0), _))
+      .Times(1);
+
+  SelectPoints({0});  // segment 0..1 has no grid line strictly inside it
+  COMMAND_T ct = MakeCommand(0);
+  TempoAtGrid(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 2, 4}), Times());
+
+  SelectPoints({2});  // segment 2..4 covers grid lines 3
+  ct = MakeCommand(0);
+  TempoAtGrid(&ct);
+  EXPECT_EQ(std::vector<double>({0, 1, 2, 3, 4}), Times());
+}
+
+}  // namespace TempoAtGrid_tests
+
+namespace SelectMovePartialTimeSig_tests {
+
+using SelectMovePartialTimeSigTest = TempoTest;
+
+TEST_F(SelectMovePartialTimeSigTest,
+       SelectClearsSelectionWithoutPartialTimeSigs) {
+  SelectPoints({1, 2});
+  COMMAND_T ct = MakeCommand(0);
+  SelectMovePartialTimeSig(&ct);
+  for (const FakePoint& p : points) EXPECT_FALSE(p.selected);
+}
+
+}  // namespace SelectMovePartialTimeSig_tests
+
+namespace TempoShape_tests {
+
+using TempoShapeTest = TempoTest;
+
+TEST_F(TempoShapeTest, LinearLeavesMapUnchangedWithoutSelection) {
+  COMMAND_T ct = MakeCommand(0);
+  TempoShapeLinear(&ct);
+  for (const FakePoint& p : points) EXPECT_EQ(LINEAR, p.shape);
+}
+
+TEST_F(TempoShapeTest, LinearConvertsSelectedSquareMarker) {
+  points[2].shape = SQUARE;
+  SelectPoints({2});
+  COMMAND_T ct = MakeCommand(0);
+  TempoShapeLinear(&ct);
+  EXPECT_EQ(LINEAR, points[2].shape);
+}
+
+TEST_F(TempoShapeTest, SquareLeavesMapUnchangedWithoutSelection) {
+  COMMAND_T ct = MakeCommand(0);
+  TempoShapeSquare(&ct);
+  for (const FakePoint& p : points) EXPECT_EQ(LINEAR, p.shape);
+}
+
+TEST_F(TempoShapeTest, SquareConvertsSelectedLinearMarker) {
+  SelectPoints({2});
+  COMMAND_T ct = MakeCommand(0);
+  TempoShapeSquare(&ct);
+  EXPECT_EQ(SQUARE, points[2].shape);
+}
+
+}  // namespace TempoShape_tests
+
+namespace EditTempo_tests {
+
+using EditTempoTest = TempoTest;
+
+TEST_F(EditTempoTest, NothingSelectedDoesNothing) {
+  COMMAND_T ct = MakeCommand(10050);
+  EditTempo(&ct);
+  EXPECT_DOUBLE_EQ(120.0, points[2].bpm);
+}
+
+TEST_F(EditTempoTest, AddsBpmDeltaToSelectedMarker) {
+  SelectPoints({2});
+  COMMAND_T ct =
+      MakeCommand(10050);  // first digit 1 selects a BPM delta of 10.05
+  EditTempo(&ct);
+  EXPECT_NEAR(130.05, points[2].bpm, 1e-6);
+}
+
+}  // namespace EditTempo_tests
+
+namespace EditTempoGradual_tests {
+
+using EditTempoGradualTest = TempoTest;
+
+TEST_F(EditTempoGradualTest, NothingSelectedDoesNothing) {
+  COMMAND_T ct = MakeCommand(10050);
+  EditTempoGradual(&ct);
+  EXPECT_DOUBLE_EQ(120.0, points[2].bpm);
+}
+
+TEST_F(EditTempoGradualTest, RaisesSelectedMarkerBpm) {
+  SelectPoints({2});
+  COMMAND_T ct = MakeCommand(10050);
+  EditTempoGradual(&ct);
+  EXPECT_GT(points[2].bpm, 120.0);
+}
+
+}  // namespace EditTempoGradual_tests
+
+namespace TempoWindows_tests {
+
+using TempoWindowsTest = TempoTest;
+
+TEST_F(TempoWindowsTest, WindowsAreHiddenByDefault) {
+  EXPECT_EQ(0, IsConvertMarkersToTempoVisible(nullptr));
+  EXPECT_EQ(0, IsSelectAdjustTempoVisible(nullptr));
+  EXPECT_EQ(0, IsTempoShapeOptionsVisible(nullptr));
+}
+
+TEST_F(TempoWindowsTest, ConvertMarkersDialogTogglesOpenAndClosed) {
+  COMMAND_T ct = MakeCommand(0);
+  ConvertMarkersToTempoDialog(&ct);
+  EXPECT_NE(0, IsConvertMarkersToTempoVisible(&ct));
+  ConvertMarkersToTempoDialog(&ct);
+  EXPECT_EQ(0, IsConvertMarkersToTempoVisible(&ct));
+  EXPECT_EQ(1u, destroyedWindows.size());
+}
+
+TEST_F(TempoWindowsTest, SelectAdjustDialogTogglesOpenAndClosed) {
+  COMMAND_T ct = MakeCommand(0);
+  SelectAdjustTempoDialog(&ct);
+  EXPECT_NE(0, IsSelectAdjustTempoVisible(&ct));
+  SelectAdjustTempoDialog(&ct);
+  EXPECT_EQ(0, IsSelectAdjustTempoVisible(&ct));
+  EXPECT_EQ(1u, destroyedWindows.size());
+}
+
+TEST_F(TempoWindowsTest, TempoShapeOptionsDialogTogglesOpenAndClosed) {
+  COMMAND_T ct = MakeCommand(0);
+  TempoShapeOptionsDialog(&ct);
+  EXPECT_NE(0, IsTempoShapeOptionsVisible(&ct));
+  TempoShapeOptionsDialog(&ct);
+  EXPECT_EQ(0, IsTempoShapeOptionsVisible(&ct));
+  EXPECT_EQ(1u, destroyedWindows.size());
+}
+
+TEST_F(TempoWindowsTest, RandomizeDialogIsModalAndLeavesNoWindow) {
+  COMMAND_T ct = MakeCommand(0);
+  RandomizeTempoDialog(&ct);
+  EXPECT_EQ(1, LocalizedDialogCount(1));
+  EXPECT_EQ(0, LocalizedDialogCount(0));
+  EXPECT_TRUE(destroyedWindows.empty());
+}
+
+}  // namespace TempoWindows_tests
+
+namespace OpenTempoWiki_tests {
+
+using OpenTempoWikiTest = TempoTest;
+
+TEST_F(OpenTempoWikiTest, OpensTheSwsTempoWikiPage) {
+  COMMAND_T ct = MakeCommand(0);
+  OpenTempoWiki(&ct);
+  ASSERT_EQ(1u, shellExecuteUrls.size());
+  EXPECT_EQ("http://wiki.cockos.com/wiki/index.php/Tempo_manipulation_with_SWS",
+            shellExecuteUrls[0]);
+}
+
+}  // namespace OpenTempoWiki_tests

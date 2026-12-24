@@ -1,6 +1,10 @@
 # Build artifacts
 /build
+/build-tests
 /out
 
 # External files
 /vendor
+
+# clangd cache
+/.cache

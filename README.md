@@ -16,6 +16,9 @@ in the [wiki](https://github.com/reaper-oss/sws/wiki)).
 See [Building the SWS Extension](https://github.com/reaper-oss/sws/wiki/Building-the-SWS-Extension)
 for build instructions.
 
+Unit tests run without REAPER. Build and run them with `./run-tests.sh`
+(needs CMake 3.20+, and fetches GoogleTest if it is not installed).
+
 While not strictly required by the license, if you use the code in your own
 project we would like definitely like to hear from you.
 

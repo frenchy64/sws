@@ -1,9 +1,17 @@
 cmake_minimum_required(VERSION 3.13)
 project(sws LANGUAGES C CXX)
 
+# Write compile_commands.json into the build directory for clangd (see .clangd)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 option(BUILD_SWS_PYTHON  "Generate sws_python(32|64).py (requires Perl)" ON)
 option(USE_SYSTEM_TAGLIB "Link against the system-provided TagLib"       OFF)
 option(SWS_NOGDK "Disable features using GDK for headless mode on Linux" OFF)
+option(SWS_BUILD_TESTS "Build the unit tests (GoogleTest is fetched if not installed)" OFF)
+
+if(SWS_BUILD_TESTS)
+  enable_testing()
+endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -312,6 +320,11 @@ add_subdirectory(Xenakios)
 
 # the langpack target must be included after all sources files are registered
 add_subdirectory(BuildUtils)
+
+# last: collects the unit test sources registered by the subdirectories above
+if(SWS_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()
 
 set(SWS_VERSION_REGEX "^#define SWS_VERSION ([0-9]+),([0-9]+),([0-9]+),([0-9]+)$")
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/version.h.in" SWS_VERSION_DEF REGEX

@@ -7,3 +7,7 @@ PRIVATE
   TimeState.cpp
   TrackItemState.cpp
 )
+
+if(SWS_BUILD_TESTS)
+  add_subdirectory(tests)
+endif()
