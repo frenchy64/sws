@@ -98,7 +98,42 @@
   X(void, Undo_EndBlock2, (ReaProject*, const char*, int))                     \
   X(void, Undo_OnStateChangeEx2, (ReaProject*, const char*, int, int))         \
   X(void, UpdateArrange, ())                                                   \
-  X(void, UpdateTimeline, ())
+  X(void, UpdateTimeline, ())                                                  \
+  X(int, GetFocusedFX, (int*, int*, int*))                                     \
+  X(MediaItem*, GetMediaItemTake_Item, (MediaItem_Take*))                      \
+  X(bool, GetSetMediaItemTakeInfo_String,                                      \
+    (MediaItem_Take*, const char*, char*, bool))                               \
+  X(bool, GetSetMediaTrackInfo_String,                                         \
+    (MediaTrack*, const char*, char*, bool))                                   \
+  X(HWND, GetMainHwnd, ())                                                     \
+  X(const char*, GetTakeName, (MediaItem_Take*))                               \
+  X(int, kbd_enumerateActions, (KbdSectionInfo*, int, const char**))           \
+  X(const char*, kbd_getTextFromCmd, (int, KbdSectionInfo*))                   \
+  X(int, kbd_translateAccelerator, (HWND, MSG*, KbdSectionInfo*))              \
+  X(KbdSectionInfo*, SectionFromUniqueID, (int))                               \
+  X(bool, SetMediaTrackInfo_Value, (MediaTrack*, const char*, double))         \
+  X(int, TakeFX_GetChainVisible, (MediaItem_Take*))                            \
+  X(int, TakeFX_GetCount, (MediaItem_Take*))                                   \
+  X(void, TakeFX_Show, (MediaItem_Take*, int, int))                            \
+  X(int, TrackFX_GetChainVisible, (MediaTrack*))                               \
+  X(int, TrackFX_GetCount, (MediaTrack*))                                      \
+  X(void, TrackFX_Show, (MediaTrack*, int, int))                               \
+  X(bool, IsWindow, (HWND))                                                    \
+  X(int, ListView_GetNextItem, (HWND, int, int))                               \
+  X(WORD, GetAsyncKeyState, (int))                                             \
+  X(bool, OpenClipboard, (HWND))                                               \
+  X(HANDLE, GetClipboardData, (UINT))                                          \
+  X(void, SetClipboardData, (UINT, HANDLE))                                    \
+  X(void, EmptyClipboard, ())                                                  \
+  X(void, CloseClipboard, ())                                                  \
+  X(HANDLE, GlobalAlloc, (int, int))                                           \
+  X(UINT, RegisterClipboardFormat, (const char*))                              \
+  X(void*, GlobalLock, (HANDLE))                                               \
+  X(void, GlobalUnlock, (HANDLE))                                              \
+  X(BOOL, CoolSB_GetScrollInfo, (HWND, int, LPSCROLLINFO))                     \
+  X(int, CoolSB_SetScrollInfo, (HWND, int, LPSCROLLINFO, BOOL))                \
+  X(LRESULT, SendMessage, (HWND, UINT, WPARAM, LPARAM))                        \
+  X(bool, realloc_cmd_ptr, (char**, int*, int))
 
 #define REAPER_API_MOCK_DECLARE_METHOD(ret, name, args) \
   MOCK_METHOD(ret, name, args);
