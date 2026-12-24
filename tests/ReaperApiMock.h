@@ -23,6 +23,8 @@
   X(void, FreeHeapPtr, (void*))                                                \
   X(void*, get_config_var, (const char*, int*))                                \
   X(const char*, get_ini_file, ())                                             \
+  X(const char*, GetResourcePath, ())                                          \
+  X(const char*, GetAppVersion, ())                                            \
   X(double, GetCursorPositionEx, (ReaProject*))                                \
   X(double, GetEnvelopeInfo_Value, (TrackEnvelope*, const char*))              \
   X(bool, GetEnvelopeName, (TrackEnvelope*, char*, int))                       \
@@ -133,6 +135,8 @@
   X(BOOL, CoolSB_GetScrollInfo, (HWND, int, LPSCROLLINFO))                     \
   X(int, CoolSB_SetScrollInfo, (HWND, int, LPSCROLLINFO, BOOL))                \
   X(LRESULT, SendMessage, (HWND, UINT, WPARAM, LPARAM))                        \
+  X(void, screenset_registerNew, (char*, screensetNewCallbackFunc, void*))                     \
+  X(void, screenset_unregister, (char*))                                       \
   X(bool, realloc_cmd_ptr, (char**, int*, int))
 
 #define REAPER_API_MOCK_DECLARE_METHOD(ret, name, args) \

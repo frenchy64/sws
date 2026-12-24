@@ -14,6 +14,8 @@ add_library(sws_breeder_tests OBJECT
   BR_TempoDlg_test.cpp
   BR_Timer_test.cpp
   BR_Update_test.cpp
+  BR_test.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../BR.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_ContinuousActions.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_EnvelopeUtil.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_MouseUtil.cpp
