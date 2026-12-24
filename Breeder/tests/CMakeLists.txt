@@ -10,6 +10,7 @@ add_library(sws_breeder_tests OBJECT
   BR_Envelope_test.cpp
   BR_EnvelopeUtil_test.cpp
   BR_Loudness_test.cpp
+  BR_MidiEditor_test.cpp
   BR_MouseUtil_test.cpp
   BR_Tempo_test.cpp
   BR_TempoDlg_test.cpp
@@ -20,6 +21,7 @@ add_library(sws_breeder_tests OBJECT
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_ContinuousActions.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_Envelope.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_EnvelopeUtil.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../BR_MidiEditor.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_MouseUtil.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_Tempo.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/../BR_TempoDlg.cpp

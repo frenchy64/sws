@@ -25,7 +25,16 @@
   X(const char*, get_ini_file, ())                                             \
   X(const char*, GetResourcePath, ())                                          \
   X(const char*, GetAppVersion, ())                                            \
+  X(double, GetCursorPosition, ())                                             \
   X(double, GetCursorPositionEx, (ReaProject*))                                \
+  X(void, GetCursorPos, (LPPOINT))                                             \
+  X(HWND, WindowFromPoint, (POINT))                                            \
+  X(HWND, MIDIEditor_GetActive, ())                                            \
+  X(MediaItem_Take*, MIDIEditor_GetTake, (HWND))                               \
+  X(int, MIDIEditor_GetSetting_int, (HWND, const char*))                       \
+  X(int, MIDIEditor_GetMode, (HWND))                                           \
+  X(void, RefreshToolbar2, (int, int))                                         \
+  X(double, MIDI_GetPPQPosFromProjTime, (MediaItem_Take*, double))             \
   X(double, GetEnvelopeInfo_Value, (TrackEnvelope*, const char*))              \
   X(bool, GetEnvelopeName, (TrackEnvelope*, char*, int))                       \
   X(bool, GetEnvelopePoint,                                                    \
