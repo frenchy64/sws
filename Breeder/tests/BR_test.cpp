@@ -8,8 +8,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <map>
 #include <string>
@@ -24,17 +24,18 @@ std::map<std::string, std::string> profileValues;
 }  // namespace
 
 extern "C" {
-static DWORD FakeGetPrivateProfileString(const char* appname, const char* keyname,
-                                  const char* def, char* ret, int retsize,
-                                  const char*) {
+static DWORD FakeGetPrivateProfileString(const char* appname,
+                                         const char* keyname, const char* def,
+                                         char* ret, int retsize, const char*) {
   auto it = profileValues.find(std::string(appname) + "/" + keyname);
   std::string value = it != profileValues.end() ? it->second : def;
   snprintf(ret, retsize, "%s", value.c_str());
   return static_cast<DWORD>(strlen(ret));
 }
 
-static BOOL FakeWritePrivateProfileString(const char* appname, const char* keyname,
-                                   const char* val, const char*) {
+static BOOL FakeWritePrivateProfileString(const char* appname,
+                                          const char* keyname, const char* val,
+                                          const char*) {
   profileValues[std::string(appname) + "/" + keyname] = val;
   return TRUE;
 }
@@ -127,11 +128,10 @@ TEST_F(BRTest, CSurfExtendedSendNotificationsIgnoreNullArguments) {
   EXPECT_CALL(reaper, GetSetTrackSendInfo(testing::_, testing::_, testing::_,
                                           testing::_, testing::_))
       .Times(0);
-  EXPECT_EQ(BR_CSurf_Extended(CSURF_EXT_SETSENDVOLUME, nullptr, nullptr,
-                              nullptr),
-            0);
   EXPECT_EQ(
-      BR_CSurf_Extended(CSURF_EXT_SETSENDPAN, nullptr, nullptr, nullptr), 0);
+      BR_CSurf_Extended(CSURF_EXT_SETSENDVOLUME, nullptr, nullptr, nullptr), 0);
+  EXPECT_EQ(BR_CSurf_Extended(CSURF_EXT_SETSENDPAN, nullptr, nullptr, nullptr),
+            0);
 }
 
 // Unhandled extended calls return 0.
@@ -153,9 +153,7 @@ TEST_F(BRTest, RegisterContinuousActionsRuns) {
 // Init / exit
 // ---------------------------------------------------------------------------
 
-TEST_F(BRTest, InitPostReturnsSuccess) {
-  EXPECT_EQ(BR_InitPost(), 1);
-}
+TEST_F(BRTest, InitPostReturnsSuccess) { EXPECT_EQ(BR_InitPost(), 1); }
 
 // ---------------------------------------------------------------------------
 // Init / exit
@@ -186,7 +184,8 @@ class BRInitExitTest : public BRTest {
     GetPrivateProfileInt = &FakeGetPrivateProfileInt;
     // GetIniFileBR caches the BR.ini path for the whole process, so the
     // resource path must be the same fixed value in every test.
-    resourcePath = (std::filesystem::temp_directory_path() / "br_test").string();
+    resourcePath =
+        (std::filesystem::temp_directory_path() / "br_test").string();
     ON_CALL(reaper, GetResourcePath())
         .WillByDefault(Return(resourcePath.c_str()));
     ON_CALL(reaper, GetAppVersion()).WillByDefault(Return("7.00"));
@@ -210,8 +209,8 @@ TEST_F(BRInitExitTest, InitRegistersProjectConfigExtensions) {
   // Other registrations (gaccel, command_id, ...) are not under test here.
   EXPECT_CALL(reaper, plugin_register(testing::_, testing::_))
       .WillRepeatedly(testing::Return(0));
-  EXPECT_CALL(reaper, plugin_register(testing::StrEq("projectconfig"),
-                                      testing::_))
+  EXPECT_CALL(reaper,
+              plugin_register(testing::StrEq("projectconfig"), testing::_))
       .Times(testing::AtLeast(1));
   EXPECT_EQ(BR_Init(), 1);
 }
@@ -221,8 +220,8 @@ TEST_F(BRInitExitTest, ExitUnregistersProjectConfigExtensions) {
   EXPECT_EQ(BR_Init(), 1);
   EXPECT_CALL(reaper, plugin_register(testing::_, testing::_))
       .WillRepeatedly(testing::Return(0));
-  EXPECT_CALL(reaper, plugin_register(testing::StrEq("-projectconfig"),
-                                      testing::_))
+  EXPECT_CALL(reaper,
+              plugin_register(testing::StrEq("-projectconfig"), testing::_))
       .Times(testing::AtLeast(1));
   BR_Exit();
 }

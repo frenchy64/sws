@@ -135,7 +135,7 @@
   X(BOOL, CoolSB_GetScrollInfo, (HWND, int, LPSCROLLINFO))                     \
   X(int, CoolSB_SetScrollInfo, (HWND, int, LPSCROLLINFO, BOOL))                \
   X(LRESULT, SendMessage, (HWND, UINT, WPARAM, LPARAM))                        \
-  X(void, screenset_registerNew, (char*, screensetNewCallbackFunc, void*))                     \
+  X(void, screenset_registerNew, (char*, screensetNewCallbackFunc, void*))     \
   X(void, screenset_unregister, (char*))                                       \
   X(bool, realloc_cmd_ptr, (char**, int*, int))
 
