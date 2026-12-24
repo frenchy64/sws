@@ -5,3 +5,6 @@
 
 # External files
 /vendor
+
+# clangd cache
+/.cache

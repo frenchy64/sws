@@ -1,0 +1,12 @@
+# clangd configuration (used by coc.nvim's coc-clangd, and any other LSP client).
+# The compile database is written by CMake (CMAKE_EXPORT_COMPILE_COMMANDS in
+# CMakeLists.txt) into the test build directory. Configure it with ./run-tests.sh
+# or: cmake -S . -B build-tests -DSWS_BUILD_TESTS=ON -DBUILD_SWS_PYTHON=OFF
+CompileFlags:
+  CompilationDatabase: build-tests
+
+Index:
+  Background: Build
+
+Diagnostics:
+  UnusedIncludes: None

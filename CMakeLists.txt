@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.13)
 project(sws LANGUAGES C CXX)
 
+# Write compile_commands.json into the build directory for clangd (see .clangd)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 option(BUILD_SWS_PYTHON  "Generate sws_python(32|64).py (requires Perl)" ON)
 option(USE_SYSTEM_TAGLIB "Link against the system-provided TagLib"       OFF)
 option(SWS_NOGDK "Disable features using GDK for headless mode on Linux" OFF)
