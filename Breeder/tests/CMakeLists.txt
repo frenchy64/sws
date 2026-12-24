@@ -11,6 +11,7 @@ add_library(sws_breeder_tests OBJECT
   BR_EnvelopeUtil_test.cpp
   BR_Loudness_test.cpp
   BR_MidiEditor_test.cpp
+  BR_MidiUtil_test.cpp
   BR_Misc_test.cpp
   BR_MouseUtil_test.cpp
   BR_Tempo_test.cpp

@@ -130,6 +130,45 @@
   X(void, Undo_OnStateChangeEx2, (ReaProject*, const char*, int, int))         \
   X(void, UpdateArrange, ())                                                   \
   X(void, UpdateTimeline, ())                                                  \
+  X(MediaItem_Take*, GetActiveTake, (MediaItem*))                              \
+  X(void, SetActiveTake, (MediaItem_Take*))                                    \
+  X(bool, SetMediaItemTakeInfo_Value, (MediaItem_Take*, const char*, double))  \
+  X(MediaTrack*, GetMediaItemTake_Track, (MediaItem_Take*))                    \
+  X(const char*, GetTrackMIDINoteNameEx, (ReaProject*, MediaTrack*, int, int)) \
+  X(bool, MIDI_SetItemExtents, (MediaItem*, double, double))                   \
+  X(double, MIDI_GetProjTimeFromPPQPos, (MediaItem_Take*, double))             \
+  X(int, MIDI_CountEvts, (MediaItem_Take*, int*, int*, int*))                  \
+  X(bool, MIDI_GetNote,                                                        \
+    (MediaItem_Take*, int, bool*, bool*, double*, double*, int*, int*, int*))  \
+  X(bool, MIDI_SetNote,                                                        \
+    (MediaItem_Take*, int, const bool*, const bool*, const double*,            \
+     const double*, const int*, const int*, const int*, const bool*))          \
+  X(bool, MIDI_InsertNote,                                                     \
+    (MediaItem_Take*, bool, bool, double, double, int, int, int, const bool*)) \
+  X(bool, MIDI_DeleteNote, (MediaItem_Take*, int))                             \
+  X(bool, MIDI_GetCC,                                                          \
+    (MediaItem_Take*, int, bool*, bool*, double*, int*, int*, int*, int*))     \
+  X(bool, MIDI_SetCC,                                                          \
+    (MediaItem_Take*, int, const bool*, const bool*, const double*,            \
+     const int*, const int*, const int*, const int*, const bool*))             \
+  X(bool, MIDI_InsertCC,                                                       \
+    (MediaItem_Take*, bool, bool, double, int, int, int, int))                 \
+  X(bool, MIDI_DeleteCC, (MediaItem_Take*, int))                               \
+  X(bool, MIDI_GetCCShape, (MediaItem_Take*, int, int*, double*))              \
+  X(bool, MIDI_SetCCShape, (MediaItem_Take*, int, int, double, const bool*))   \
+  X(bool, MIDI_GetTextSysexEvt,                                                \
+    (MediaItem_Take*, int, bool*, bool*, double*, int*, char*, int*))          \
+  X(bool, MIDI_SetTextSysexEvt,                                                \
+    (MediaItem_Take*, int, const bool*, const bool*, const double*,            \
+     const int*, const char*, int, const bool*))                               \
+  X(bool, MIDI_InsertTextSysexEvt,                                             \
+    (MediaItem_Take*, bool, bool, double, int, const char*, int))              \
+  X(bool, MIDI_DeleteTextSysexEvt, (MediaItem_Take*, int))                     \
+  X(int, MIDI_EnumSelNotes, (MediaItem_Take*, int))                            \
+  X(int, MIDI_EnumSelCC, (MediaItem_Take*, int))                               \
+  X(int, MIDI_EnumSelTextSysexEvts, (MediaItem_Take*, int))                    \
+  X(double, MIDI_GetPPQPos_StartOfMeasure, (MediaItem_Take*, double))          \
+  X(double, MIDI_GetPPQPos_EndOfMeasure, (MediaItem_Take*, double))            \
   X(int, GetFocusedFX, (int*, int*, int*))                                     \
   X(MediaItem*, GetMediaItemTake_Item, (MediaItem_Take*))                      \
   X(bool, GetSetMediaItemTakeInfo_String,                                      \
