@@ -58,6 +58,26 @@
   X(MediaTrack*, GetTrack, (ReaProject*, int))                                 \
   X(TrackEnvelope*, GetTrackEnvelope, (MediaTrack*, int))                      \
   X(TrackEnvelope*, GetTrackEnvelopeByName, (MediaTrack*, const char*))        \
+  X(TrackEnvelope*, GetSelectedEnvelope, (ReaProject*))                        \
+  X(TrackEnvelope*, GetSelectedTrackEnvelope, (ReaProject*))                   \
+  X(MediaTrack*, GetSelectedTrack, (ReaProject*, int))                         \
+  X(int, CountSelectedTracks, (ReaProject*))                                   \
+  X(void, GetSet_ArrangeView2,                                                 \
+    (ReaProject*, bool, int, int, double*, double*))                           \
+  X(void, GetSet_LoopTimeRange2,                                               \
+    (ReaProject*, bool, bool, double*, double*, bool))                         \
+  X(void, Main_OnCommand, (int, int))                                          \
+  X(void, SetCursorContext, (int, TrackEnvelope*))                             \
+  X(void, SetEditCurPos, (double, bool, bool))                                 \
+  X(double, ScaleFromEnvelopeMode, (int, double))                              \
+  X(double, ScaleToEnvelopeMode, (int, double))                                \
+  X(ReaProject*, EnumProjects, (int, char*, int))                              \
+  X(ReaProject*, GetCurrentProjectInLoadSave, ())                              \
+  X(void, MarkProjectDirty, (ReaProject*))                                     \
+  X(HWND, GetFocus, ())                                                        \
+  X(int, GetCursorContext2, (bool))                                            \
+  X(int, Envelope_Evaluate,                                                    \
+    (TrackEnvelope*, double, double, int, double*, double*, double*, double*)) \
   X(MediaItem*, GetTrackMediaItem, (MediaTrack*, int))                         \
   X(int, GetTrackNumMediaItems, (MediaTrack*))                                 \
   X(int, GetTrackNumSends, (MediaTrack*, int))                                 \
